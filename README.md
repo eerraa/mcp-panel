@@ -1,50 +1,45 @@
-<h1 align="center">🌐 English · <a href="README.ko.md">한국어</a></h1>
+**English** | [한국어](README.ko.md)
 
 # MCP Panel
 
-MCP Panel is a Windows app for managing MCP servers across several agents. Each agent registers one `mcp-panel` gateway, and the gateway finds and calls the tools of every server you assign to that agent. Claude Code, Codex, Pi and Antigravity are connected from the app. Any other client that can register a stdio MCP server can use the gateway too.
+**Manage MCP servers for Claude Code, Codex, Pi and Antigravity in one Windows app.**
 
-**[Download Windows x64 ZIP (v0.0.4)](https://github.com/eerraa/mcp-panel/releases/download/v0.0.4/mcp-panel-0.0.4-windows-x64.zip)** · [Release notes and SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.4)
+Add a server once, then choose which agents can use it. Share a documentation login across all four agents and allow only one to edit files. Compare their settings side by side and apply just the changes you need.
 
-![MCP Panel comparing server assignments and run options across four agents](panel-example.png)
+**[Download for Windows x64 · v0.0.4](https://github.com/eerraa/mcp-panel/releases/download/v0.0.4/mcp-panel-0.0.4-windows-x64.zip)** · [Get started](docs/start.md) · [Use the panel](docs/usage.md) · [Release notes and SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.4)
 
-In this example, `filesystem` uses **Config A** (default 120-second call limit) in two agents and **Config B** (60 seconds) in the other two. The same letter in one row means the compared settings match. Letters in different rows are unrelated.
+## Why does the same file operation time out in one agent?
 
-## What it does
+A file operation finishes in Claude Code but times out after a minute in Codex. Select `filesystem` in **Differences** to see what each agent is using.
 
-- **Register once, assign anywhere.** Each agent can have its own servers, environment variables, run options and tool permissions. **Differences** shows where they diverge.
-- **Agents start without the app.** The gateway reads saved tool lists at startup and connects to a server only when a call or refresh needs it.
-- **Follow local app restarts.** Read a changing port, URL and optional token from the service’s [local JSON file](docs/usage.md#local-json-connections).
-- **Share one OAuth login.** Pick the profiles that should use the same account. The ZIP bundles Node.js and `mcp-remote` for this.
-- **Keep the model's context small.** Agents see either indexed tools or three shared tools, can filter and page large results, and you can pin frequently used read tools.
+![MCP Panel showing two call timeouts for filesystem. Claude Code and Pi allow 120 seconds, Codex and Antigravity allow 60.](panel-example.png)
 
-## Quick start
+In this example, Claude Code and Pi use **Config A** (120 seconds). Codex and Antigravity use **Config B** (60 seconds).
 
-1. Extract the whole ZIP to a folder you will keep, and open **MCP Panel.exe**.
-2. **Connect agents** → choose an agent → **Connect**.
-3. **Add server** → enter a command or URL, select a local JSON connection, sign in with OAuth, or import a JSON/TOML example, and check the agents that should use it.
-4. Select the server → **Manage** → **Connect & refresh** to save its tool list.
-5. Reconnect MCP in your agent.
+Open **Run options** on the Codex card to raise the timeout. To match it in Antigravity, [apply just the timeout](docs/usage.md#differences) and preview the change. Both agents keep their own commands, environment variables and permissions.
 
-Details and caveats for each step are in the guides below.
+## One gateway per agent
 
-## Documentation
+Each agent starts `mcp-panel` with its own profile. You can close the panel. The gateway loads saved tool lists at startup and connects to a server when it needs the live tools. Your CAD app can stay closed while you search documentation.
 
-| Read this | If you want to |
-|---|---|
-| [Install and connect](docs/install.md) | Install, connect agents, choose an exposure mode, use other clients, update or remove |
-| [Use the panel](docs/usage.md) | Add and assign servers, compare settings, set permissions, share OAuth, read usage and pins |
-| [Guide for agents](docs/agents.md) | Learn how an agent finds and calls tools through `mcp-panel`, and what permissions apply |
-| [Tool exposure and tokens](docs/tokens.md) | Understand token costs and measure them for your profile |
-| [Build and validation](docs/development.md) | Run from source, build the ZIP and run the tests |
+- **[Sign in once](docs/configuration.md#shared-oauth)** and choose which agents share the OAuth account.
+- **[Follow a local app across restarts](docs/configuration.md#local-json-connections)** by reading its current port or URL and optional token from a JSON file.
+- **[Require approval for writes](docs/configuration.md#permissions-and-approval)** while allowing reads. Declining a request stops that tool call.
+- **[Control what reaches the model](docs/tokens.md)** with indexed tools in Codex and Antigravity or three shared tools for search, inspection and execution in Claude Code and Pi.
+- **[Check usage](docs/usage.md#usage)** by server and agent. See errors and response times, and find frequent reads worth pinning in shared mode.
 
-## Before you use it
+## Before you connect
 
-- The executables are not code-signed.
-- MCP Panel does not install the servers you register. Install each server's package and runtime as its own documentation says.
-- Commands and arguments run with your Windows user permissions. Register only configurations you trust.
-- MCP Panel opens in Korean when the Windows display language is Korean and in English otherwise. Choose **View → Language** to override the default and restart the app.
+Extract the entire ZIP to a permanent folder. The ZIP includes the gateway and the shared OAuth runtime. The executables are unsigned. Individual servers may require `uvx`, `npx` or Docker. Check commands before you run them with your Windows account's permissions.
+
+Existing MCP entries stay in place. Avoid registering the same server through both the panel and a host. For other stdio clients, [register a gateway profile manually](docs/configuration.md#other-clients).
+
+**[Try the Time server](docs/start.md#try-the-time-server)** and ask your agent for the current time in Seoul.
+
+## Guides
+
+[Server configuration](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md) · [Guide for agents](docs/agents.md) · [Build and test](docs/development.md)
 
 ## License
 
-The gateway, panel and local JSON connector are implemented in Python by this project. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+MCP Panel is licensed under the [Apache License 2.0](LICENSE). Node.js, `mcp-remote` and other bundled components retain their own licenses. See [NOTICE](NOTICE).

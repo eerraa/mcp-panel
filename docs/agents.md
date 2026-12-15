@@ -1,12 +1,12 @@
-**English** · [한국어](agents.ko.md) · [README](../README.md)
+**English** | [한국어](agents.ko.md)
 
-# Guide for agents
+[MCP Panel](../README.md) · [Start](start.md) · [Usage](usage.md) · [Configuration](configuration.md) · [Troubleshooting](troubleshooting.md)
 
-This page is for agents, and for people writing skills or prompts for them, that use tools through the `mcp-panel` MCP server. Setting up servers and permissions is a human task. See [Use the panel](usage.md).
+# Call tools through MCP Panel
 
-`mcp-panel` is one MCP server that fronts every server the user assigned to your profile. Its `initialize` instructions list those server names. Check the tool list to identify the active mode.
+For agents and skill authors. Read the server names in `initialize` and check the available tools before choosing a call format. A human manages [profile permissions](configuration.md#permissions-and-approval).
 
-- **Shared tools mode** · you see `search_tools`, `describe_tool`, `call_tool`, and maybe a few pinned `server__tool` shortcuts.
+- **Shared tools mode** · you see `search_tools`, `describe_tool`, `call_tool`, and any pinned `server__tool` shortcuts.
 - **Indexed tools mode** · you see one tool per downstream tool, named `server__tool` (Codex and Antigravity).
 
 ## Shared tools mode
@@ -74,7 +74,7 @@ Each allowed tool appears as `server__tool`, for example `files__list_directory`
 The user's profile decides what you can use. The same rules apply in both modes to search, describe and call.
 
 - Tools outside the allow list or on the block list are not found and cannot be called.
-- Some tools need the user to confirm each call in a local window. If they reject it or 90 seconds pass, nothing is sent. Do not retry a rejected call on your own.
+- Some tools need the user to confirm each call in a local window. If they reject it or 90 seconds pass, the gateway withholds the tool call. Do not retry a rejected call on your own.
 - In shared tools mode, your host's approval applies to `call_tool` as a whole, not to each downstream tool.
 - A shorter tool list does not grant or remove permissions by itself.
 
@@ -86,9 +86,11 @@ The user's profile decides what you can use. The same rules apply in both modes 
 | `Tool is not allowed in this profile.` | Stop. Only the user can change permissions. |
 | `Tool definition changed.` / `Catalog changed.` / `Profile changed.` | Ask the user to refresh the list and reconnect MCP. |
 | `Result views require a reviewed read tool.` | Call again without `select`, `find`, `page_size` or `cursor`. |
-| `Server refused the connection.` | The local service is not running. Ask the user to start it, then search that server with `refresh: true`. |
-| `MCP initialization failed.` / `Server unavailable…` | Check with the user: the app, login or profile. |
+| `Server refused the connection.` | Check that the app is running. In shared mode search that server with `refresh: true`. In indexed mode ask the user to refresh its list. |
+| `MCP initialization failed.` / `Server unavailable…` | Ask the user to check the app, login or profile. |
 
 MCP Panel never resends a tool call automatically. If a response is lost during a change, check the result before calling again. Downstream servers and the OAuth adapter may have their own retry policies.
 
 Cancelling a request skips queued work or stops communication in progress. It does not guarantee that work already started in the downstream app is cancelled or undone. Up to 8 different servers are handled in parallel. Requests to the same server run in order.
+
+For a user-facing recovery procedure, see [Troubleshooting](troubleshooting.md).

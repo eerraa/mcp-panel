@@ -1,12 +1,12 @@
-[English](agents.md) · **한국어** · [README](../README.ko.md)
+[English](agents.md) | **한국어**
 
-# 에이전트용 안내
+[MCP Panel](../README.ko.md) · [시작하기](start.ko.md) · [사용법](usage.ko.md) · [설정](configuration.ko.md) · [문제 해결](troubleshooting.ko.md)
 
-`mcp-panel` MCP 서버로 도구를 사용하는 에이전트, 그리고 그 에이전트를 위한 스킬이나 프롬프트를 작성하는 사람을 위한 문서입니다. 서버와 권한 설정은 사람이 하는 일이며 [사용 가이드](usage.ko.md)를 참고하세요.
+# 에이전트의 도구 호출 방법
 
-`mcp-panel`은 사용자가 이 프로필에 배정한 모든 서버를 대표하는 MCP 서버 하나입니다. `initialize` 지침에 서버 이름 목록이 들어 있습니다. 도구 목록을 보면 어떤 방식인지 알 수 있습니다.
+에이전트와 스킬 작성자를 위한 호출 지침입니다. `initialize`에 나오는 서버 이름과 사용 가능한 도구를 확인해 호출 방식을 선택합니다. [프로필 권한](configuration.ko.md#권한과-승인)은 사용자가 관리합니다.
 
-- **공통 도구 모드** · `search_tools`, `describe_tool`, `call_tool`과 바로 노출된 `server__tool` 단축 도구 몇 개가 보입니다.
+- **공통 도구 모드** · `search_tools`, `describe_tool`, `call_tool`과 사용자가 바로 노출하도록 지정한 `server__tool`이 표시됩니다.
 - **개별 검색 모드** · 하위 도구마다 `server__tool` 이름의 도구가 하나씩 보입니다(Codex, Antigravity).
 
 ## 공통 도구 모드
@@ -74,7 +74,7 @@ Context7 `resolve-library-id`에 `then_docs: true`를 지정하고 `arguments`�
 사용할 수 있는 범위는 사용자의 프로필이 정합니다. 두 모드 모두 검색·상세 조회·호출에 같은 규칙이 적용됩니다.
 
 - 허용 목록 밖이거나 차단 목록에 있는 도구는 검색되지 않고 호출할 수 없습니다.
-- 일부 도구는 사용자가 로컬 창에서 매번 승인해야 합니다. 거절하거나 90초가 지나면 요청을 보내지 않습니다. 거절된 호출을 스스로 재시도하지 마세요.
+- 일부 도구는 사용자가 로컬 창에서 매번 승인해야 합니다. 거절하거나 90초가 지나면 도구 호출을 보내지 않습니다. 거절된 호출을 스스로 재시도하지 마세요.
 - 공통 도구 모드에서 호스트의 승인은 하위 도구별이 아니라 `call_tool` 전체에 적용됩니다.
 - 도구 목록이 짧아졌다고 해서 권한이 생기거나 사라지지는 않습니다.
 
@@ -86,9 +86,11 @@ Context7 `resolve-library-id`에 `then_docs: true`를 지정하고 `arguments`�
 | `Tool is not allowed in this profile.` | 멈춥니다. 권한은 사용자만 바꿀 수 있습니다. |
 | `Tool definition changed.` / `Catalog changed.` / `Profile changed.` | 사용자에게 목록 갱신과 MCP 재연결을 요청합니다. |
 | `Result views require a reviewed read tool.` | `select`, `find`, `page_size`, `cursor` 없이 다시 호출합니다. |
-| `Server refused the connection.` | 로컬 서비스가 꺼져 있습니다. 사용자에게 실행을 요청한 뒤 그 서버를 `refresh: true`로 검색합니다. |
+| `Server refused the connection.` | 서비스 실행 여부를 확인합니다. 공통 도구 모드에서는 해당 서버를 `refresh: true`로 검색하고 개별 검색 모드에서는 사용자에게 목록 갱신을 요청합니다. |
 | `MCP initialization failed.` / `Server unavailable…` | 앱, 로그인, 프로필 확인을 사용자에게 요청합니다. |
 
 MCP Panel은 도구 호출을 자동으로 재전송하지 않습니다. 변경 작업 중 응답이 끊겼다면 다시 호출하기 전에 결과를 확인하세요. 하위 서버와 OAuth 어댑터는 자체 재시도 정책을 가질 수 있습니다.
 
 요청을 취소하면 대기 중인 작업을 건너뛰거나 진행 중인 통신을 중단합니다. 하위 앱에서 이미 시작된 작업의 취소나 되돌리기는 보장하지 않습니다. 서로 다른 서버는 최대 8개까지 병렬로 처리하고, 같은 서버의 요청은 순서대로 처리합니다.
+
+사용자가 직접 확인할 사항은 [문제 해결](troubleshooting.ko.md)을 참고하세요.

@@ -1,50 +1,45 @@
-<h1 align="center">🌐 <a href="README.md">English</a> · 한국어</h1>
+[English](README.md) | **한국어**
 
 # MCP Panel
 
-MCP Panel은 여러 에이전트의 MCP 서버를 한 화면에서 관리하는 Windows 앱입니다. 에이전트마다 `mcp-panel` 게이트웨이 하나만 등록하면, 게이트웨이가 그 에이전트에 배정된 모든 서버의 도구를 검색하고 호출합니다. Claude Code, Codex, Pi, Antigravity는 앱에서 바로 연결합니다. stdio MCP 서버를 등록할 수 있는 다른 클라이언트도 게이트웨이를 사용할 수 있습니다.
+**Claude Code, Codex, Pi, Antigravity의 MCP 서버를 한 화면에서 관리하는 Windows 앱입니다.**
 
-**[Windows x64 ZIP 다운로드 (v0.0.4)](https://github.com/eerraa/mcp-panel/releases/download/v0.0.4/mcp-panel-0.0.4-windows-x64.zip)** · [릴리스 노트 및 SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.4)
+서버를 한 번 등록하고 사용할 에이전트를 선택합니다. 문서 검색 계정은 네 에이전트가 공유하고, 파일 수정 도구는 한 에이전트에만 허용할 수 있습니다. 에이전트별 설정은 한 화면에서 비교하고 필요한 항목만 변경합니다.
 
-![MCP Panel 예제 화면. 네 에이전트의 서버 배정과 실행 옵션 차이를 비교합니다.](panel-example.ko.png)
+**[Windows x64 다운로드 · v0.0.4](https://github.com/eerraa/mcp-panel/releases/download/v0.0.4/mcp-panel-0.0.4-windows-x64.zip)** · [시작하기](docs/start.ko.md) · [사용법](docs/usage.ko.md) · [릴리스 노트와 SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.4)
 
-위 예제에서 `filesystem`은 두 에이전트가 **구성 A**(기본 호출 제한 120초), 나머지 두 에이전트가 **구성 B**(60초)를 사용합니다. 같은 행에서 문자가 같으면 비교한 설정이 같습니다. 다른 행의 문자끼리는 관계가 없습니다.
+## 같은 파일 작업인데 왜 에이전트마다 결과가 다를까요?
 
-## 주요 기능
+Claude Code에서는 끝까지 실행되는 작업이 Codex에서는 1분 만에 시간 초과로 중단됩니다. 이럴 때 **설정 차이**에서 `filesystem` 행을 선택하면 두 에이전트의 설정을 비교할 수 있습니다.
 
-- **한 번 등록하고 필요한 곳에 배정합니다.** 에이전트마다 서버, 환경 변수, 실행 옵션과 도구 권한을 다르게 둘 수 있고, **설정 차이**에서 다른 부분을 확인합니다.
-- **앱을 켜지 않아도 에이전트를 시작할 수 있습니다.** 게이트웨이는 시작할 때 저장된 도구 목록만 읽고, 호출이나 갱신이 필요할 때 해당 서버에 연결합니다.
-- **로컬 앱의 재시작을 감지합니다.** 바뀐 포트, URL과 인증 정보를 서비스의 [로컬 JSON 파일](docs/usage.ko.md#로컬-json-연결)에서 읽습니다.
-- **OAuth 로그인 하나를 공유합니다.** 같은 계정을 쓸 프로필만 고르세요. ZIP에 이를 위한 Node.js와 `mcp-remote`가 포함됩니다.
-- **모델 컨텍스트를 작게 유지합니다.** 에이전트는 개별 검색 도구 또는 공통 도구 세 개를 보며, 큰 결과는 필터링하고 이어 읽을 수 있습니다. 자주 쓰는 읽기 도구는 바로 노출할 수 있습니다.
+![filesystem 서버의 호출 제한 시간 비교. Claude Code와 Pi는 120초, Codex와 Antigravity는 60초입니다.](panel-example.ko.png)
 
-## 빠른 시작
+위 예시에서 Claude Code와 Pi는 **구성 A**(120초), Codex와 Antigravity는 **구성 B**(60초)를 사용합니다.
 
-1. ZIP 전체를 계속 사용할 폴더에 풀고 **MCP Panel.exe**를 엽니다.
-2. **에이전트 연결** → 에이전트 선택 → **연결**.
-3. **서버 추가** → 명령·URL 직접 입력, 로컬 JSON 연결, OAuth 로그인 또는 JSON·TOML 예시 가져오기를 고르고 사용할 에이전트를 체크합니다.
-4. 서버를 선택하고 **관리** → **연결 및 갱신**으로 도구 목록을 저장합니다.
-5. 에이전트에서 MCP를 다시 연결합니다.
+Codex 카드의 **실행 옵션**에서 호출 제한 시간을 늘립니다. Antigravity에도 같은 값을 쓰려면 [호출 제한만 선택해 적용](docs/usage.ko.md#설정-차이)합니다. 저장 전에 변경 내용을 확인할 수 있고, 각 에이전트의 실행 명령과 환경 변수, 권한은 그대로 유지됩니다.
 
-단계별 세부 사항과 주의점은 아래 가이드에 있습니다.
+## 에이전트마다 게이트웨이 하나로 연결합니다
+
+각 에이전트가 전용 프로필로 `mcp-panel` 게이트웨이를 실행하므로 관리 창은 닫아도 됩니다. 게이트웨이는 시작할 때 저장된 도구 목록을 읽고 필요한 서버에만 연결합니다. 문서를 검색하는 동안에는 CAD 앱을 켜 둘 필요가 없습니다.
+
+- **[로그인 공유](docs/configuration.ko.md#공유-oauth)** — OAuth 계정을 함께 사용할 에이전트를 선택하고 브라우저에서 한 번 승인합니다.
+- **[포트가 바뀌는 앱에 다시 연결하기](docs/configuration.ko.md#로컬-json-연결)** — 앱이 생성하는 JSON 파일에서 현재 포트나 URL을 읽습니다. 토큰이 바뀌어도 같은 파일에서 새 값을 읽을 수 있습니다.
+- **[쓰기 작업 승인](docs/configuration.ko.md#권한과-승인)** — 읽기는 허용하고 파일을 수정할 때만 확인을 요청합니다. 거절하면 해당 도구 호출은 전송되지 않습니다.
+- **[도구 설명에 쓰는 토큰 관리](docs/tokens.ko.md)** — 기본적으로 Codex와 Antigravity는 개별 도구를 검색합니다. Claude Code와 Pi는 검색·상세 조회·호출을 맡는 공통 도구 세 개로 시작합니다.
+- **[사용 통계](docs/usage.ko.md#사용-통계)** — 에이전트와 서버별로 오류와 응답 시간을 확인합니다. 공통 도구 모드에서는 자주 쓰는 읽기 도구를 바로 노출하도록 추천합니다.
+
+## 연결 전 확인 사항
+
+ZIP 전체를 계속 사용할 폴더에 풉니다. 게이트웨이와 공유 OAuth 실행 환경은 ZIP에 포함되어 있습니다. Windows 실행 파일에는 코드 서명이 없습니다. 서버에 따라 `uvx`, `npx`, Docker 등이 필요합니다. 등록한 명령은 현재 Windows 계정의 권한으로 실행되므로 내용을 먼저 확인하세요.
+
+에이전트의 기존 MCP 등록은 유지됩니다. 같은 서버를 패널과 호스트에 중복 등록하지 마세요. 다른 stdio 클라이언트에는 [게이트웨이 프로필을 직접 등록](docs/configuration.ko.md#다른-클라이언트)할 수 있습니다.
+
+처음 사용하는 경우 [Time 서버를 연결](docs/start.ko.md#time-서버로-서울-시각-조회하기)하고 에이전트에 현재 서울 시각을 물어보세요.
 
 ## 문서
 
-| 문서 | 이럴 때 읽으세요 |
-|---|---|
-| [설치와 연결](docs/install.ko.md) | 설치, 에이전트 연결, 노출 방식 선택, 다른 클라이언트 사용, 업데이트와 제거 |
-| [사용 가이드](docs/usage.ko.md) | 서버 추가·배정, 설정 비교, 권한, OAuth 공유, 사용 통계와 바로 노출 |
-| [에이전트용 안내](docs/agents.ko.md) | 에이전트가 `mcp-panel`로 도구를 찾고 호출하는 방법과 적용되는 권한 |
-| [도구 노출과 토큰](docs/tokens.ko.md) | 토큰 비용 구조와 내 프로필 기준 측정 |
-| [빌드와 검증](docs/development.ko.md) | 소스 실행, ZIP 빌드, 테스트 |
-
-## 사용 전 확인
-
-- 실행 파일은 코드 서명이 없습니다.
-- MCP Panel은 등록한 서버를 설치하지 않습니다. 각 서버의 패키지와 런타임은 해당 서버 안내에 따라 설치하세요.
-- 실행 명령과 인수는 현재 Windows 사용자 권한으로 실행됩니다. 신뢰하는 설정만 등록하세요.
-- 화면 언어는 Windows 표시 언어가 한국어면 한국어, 그 밖에는 영어입니다. **보기 → 언어**(시스템 설정, English, 한국어)에서 바꿀 수 있으며 앱을 다시 시작하면 적용됩니다.
+[서버 설정](docs/configuration.ko.md) · [문제 해결](docs/troubleshooting.ko.md) · [에이전트용 안내](docs/agents.ko.md) · [빌드와 검증](docs/development.ko.md)
 
 ## 라이선스
 
-게이트웨이, 패널과 로컬 JSON 연결 기능는 이 프로젝트의 Python 구현입니다. [LICENSE](LICENSE)와 [NOTICE](NOTICE)를 참고하세요.
+MCP Panel은 [Apache License 2.0](LICENSE)에 따라 배포됩니다. Node.js와 `mcp-remote` 등 외부 구성 요소에는 각 프로젝트의 라이선스가 적용됩니다. 자세한 내용은 [NOTICE](NOTICE)를 참고하세요.

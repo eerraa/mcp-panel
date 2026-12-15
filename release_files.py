@@ -3,6 +3,7 @@ RESOURCES = (
     "LICENSE", "NOTICE", "profile.example.json",
     "README.md", "README.ko.md", "panel-example.png", "panel-example.ko.png",
     *(f"docs/{guide}{suffix}.md"
-      for guide in ("install", "usage", "agents", "tokens", "development")
+      for guide in ("start", "usage", "configuration", "troubleshooting",
+                    "agents", "tokens", "development")
       for suffix in ("", ".ko")),
 )

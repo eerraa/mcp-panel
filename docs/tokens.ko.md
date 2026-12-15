@@ -1,6 +1,8 @@
-[English](tokens.md) · **한국어** · [README](../README.ko.md)
+[English](tokens.md) | **한국어**
 
-# 도구 노출과 토큰
+[MCP Panel](../README.ko.md) · [시작하기](start.ko.md) · [사용법](usage.ko.md) · [설정](configuration.ko.md) · [문제 해결](troubleshooting.ko.md)
+
+# 도구 노출과 토큰 비용
 
 게이트웨이가 서버에 연결하는 시점과 클라이언트가 모델에 도구 스키마를 보내는 시점은 서로 독립적입니다. 두 모드 모두 게이트웨이는 시작할 때 로컬 캐시만 읽습니다. 같은 `mcp-panel` 항목 하나를 등록한 두 에이전트도 모델에 보내는 도구 수는 크게 다를 수 있습니다.
 
@@ -11,7 +13,7 @@
 | 개별 검색 | 허용된 도구를 `server__tool` 이름으로 반환합니다. 저장 목록이 없는 서버는 색인용 도구 하나를 반환합니다. | 클라이언트가 검색과 스키마 로드를 지연할 수 있어야 유리합니다. 이름 목록 자체도 토큰을 씁니다. |
 | 공통 도구 | `search_tools`, `describe_tool`, `call_tool`과 사용자가 명시적으로 바로 노출한 읽기 도구 | 서버와 도구 이름을 모르면 검색 왕복이 늘어납니다. 승인 하나가 여러 도구에 적용되므로 프로필별 권한을 검토하세요. |
 
-Codex와 Antigravity는 개별 검색이 기본이며, Codex에는 `omit_tools_from = ["direct"]`로 등록합니다. Claude Code와 Pi는 공통 도구가 기본입니다. 클라이언트 버전, 모델, 도구 검색 지원에 따라 같은 작업도 비용이 달라집니다. 방식 선택은 [설치와 연결](install.ko.md#도구-노출-방식-선택)을 참고하세요.
+Codex와 Antigravity는 개별 검색이 기본이며, Codex에는 `omit_tools_from = ["direct"]`로 등록합니다. Claude Code와 Pi는 공통 도구가 기본입니다. 클라이언트 버전, 모델, 도구 검색 지원에 따라 같은 작업도 비용이 달라집니다. 설정 절차는 [도구 노출 방식 선택](configuration.ko.md#도구-노출-방식-선택)을 참고하세요.
 
 ## 작업 한 번에서 줄일 수 있는 비용
 
@@ -45,9 +47,9 @@ uv run --no-project --with tiktoken python -B measure.py --by-server --query lis
 
 ## 참고 자료
 
-- [Codex 설정](https://developers.openai.com/codex/config-reference/) · [OpenAI Tool Search](https://developers.openai.com/api/docs/guides/tools-tool-search/) · [Prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching/) — 호스트의 노출 면과 API 수준의 지연 선언을 구분합니다. 캐시 정책은 모델 제공자마다 다를 수 있습니다.
+- [Codex 설정](https://learn.chatgpt.com/docs/config-file/config-reference) · [OpenAI Tool Search](https://developers.openai.com/api/docs/guides/tools-tool-search/) · [Prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching/) — 클라이언트가 표시하는 도구와 API가 모델에 보내는 도구 정의의 차이를 설명합니다. 캐시 정책은 모델 제공자마다 다를 수 있습니다.
 - [Claude Code MCP](https://code.claude.com/docs/en/mcp#configure-tool-search) · [Pi MCP](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md#control-tool-exposure) · [Antigravity MCP](https://antigravity.google/docs/mcp/) — 클라이언트별 기본 검색과 예외 제어.
-- [FastMCP Tool Search](https://gofastmcp.com/servers/transforms/tool-search) — 탐색과 실행의 분리, BM25 검색. 검색 결과에 보이지 않는다고 접근이 차단된 것은 아닙니다.
-- [Cloudflare Code Mode](https://blog.cloudflare.com/code-mode-mcp/) · [Anthropic Code Execution with MCP](https://www.anthropic.com/engineering/code-execution-with-mcp) · [Advanced Tool Use](https://www.anthropic.com/research/advanced-tool-use) — 중간 결과와 반복 호출을 모델 밖으로 옮기는 원칙.
+- [FastMCP Tool Search](https://gofastmcp.com/docs/servers/transforms/tool-search) — 탐색과 실행의 분리, BM25 검색. 검색 결과에 보이지 않는다고 접근이 차단된 것은 아닙니다.
+- [Cloudflare Code Mode](https://blog.cloudflare.com/code-mode-mcp/) · [Anthropic Code Execution with MCP](https://www.anthropic.com/research/code-execution-with-mcp) · [Advanced Tool Use](https://www.anthropic.com/research/advanced-tool-use) — 중간 결과와 반복 호출을 모델 밖으로 옮기는 원칙.
 - [Context Mode](https://github.com/mksglu/context-mode) — 큰 응답을 로컬에서 검색하는 구현 사례. MCP Panel은 이어 읽기 결과를 프로세스 메모리에만 보관합니다.
 - [MCP 도구 명세](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) — 구조화 결과와 텍스트 호환성, 도구 주석의 신뢰 범위.
