@@ -328,7 +328,7 @@ def apply_recommendation(client, row, days):
     try:
         current = next((r for r in candidates(g,days) if r.key==row.key and
                         (r.server,r.name)==(row.server,row.name)),None)
-        require(current and current.pinned==row.pinned and (current.pinned or current.status=="추천"),
+        require(current and current.pinned==row.pinned and (current.pinned or current.status=="Suggested"),
                 "Recommendation no longer available.")
         old = g.servers[row.server].cfg
         new = old.copy()

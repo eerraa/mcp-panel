@@ -9,10 +9,11 @@ import socket
 from urllib.parse import urlsplit
 
 from gateway import save
+from i18n import tr
 
 
 SETTINGS = Path.home() / ".agents" / "mcp-panel" / "local-ports.json"
-LABELS = {True: "열림", False: "닫힘", None: "확인 불가"}
+LABELS = {True: tr("Open"), False: tr("Closed"), None: tr("Unknown")}
 
 
 def endpoint(url):
@@ -176,8 +177,8 @@ def summary(state):
         return ""
     names = {key[0] for key in state}
     if len(names) == len(state) <= 2 and all(len(n) <= 16 for n in names):
-        return "로컬 포트   " + "    ".join(
+        return tr("Local port   ") + "    ".join(
             f"{key[0]}  {LABELS[status]}" for key, (_, status) in state.items()) + "   ›"
     counts = [f"{label} {sum(s is status for _,s in state.values())}"
               for status, label in LABELS.items() if any(s is status for _,s in state.values())]
-    return f"로컬 포트 {len(state)}개   " + "  ·  ".join(counts) + "   ›"
+    return tr("{0} local ports   ").format(len(state)) + "  ·  ".join(counts) + "   ›"

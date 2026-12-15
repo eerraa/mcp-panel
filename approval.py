@@ -31,18 +31,20 @@ def ask(profile, server, tool, arguments, request):
 
 
 def prompt():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from i18n import tr
     import tkinter as tk
     from tkinter import ttk
     profile, server, name, args = json.load(sys.stdin.buffer)
     root = tk.Tk()
-    root.title("MCP Panel  ·  실행 확인")
+    root.title(tr("MCP Panel  ·  Confirm run"))
     root.attributes("-topmost", True)
     box = ttk.Frame(root, padding=20)
     box.pack(expand=True, fill="both")
-    ttk.Label(box, text="이 도구를 한 번 실행할까요?", font=("Malgun Gothic", 13, "bold")).pack(anchor="w")
+    ttk.Label(box, text=tr("Run this tool once?"), font=("Malgun Gothic", 13, "bold")).pack(anchor="w")
     ttk.Label(box, text=f"{profile}   /   {server}", wraplength=520).pack(anchor="w", pady=(12, 2))
     ttk.Label(box, text=ascii(name), wraplength=520).pack(anchor="w")
-    ttk.Label(box, text="요청 인수에 개인정보가 포함될 수 있습니다. 90초 후 자동 거절됩니다.").pack(pady=12)
+    ttk.Label(box, text=tr("Request arguments may contain personal data. Auto-denied after 90 seconds.")).pack(pady=12)
     detail = tk.Text(box, height=12, width=70, wrap="word")
     def show():
         detail.insert("1.0", json.dumps(args, ensure_ascii=False, indent=2))
@@ -51,15 +53,15 @@ def prompt():
         reveal.destroy()
     buttons = ttk.Frame(box)
     buttons.pack(fill="x", side="bottom", pady=(10, 0))
-    reveal = ttk.Button(buttons, text="인수 보기", command=show)
+    reveal = ttk.Button(buttons, text=tr("Show arguments"), command=show)
     reveal.pack(side="left")
     approved = False
     def allow():
         nonlocal approved
         approved = True
         root.destroy()
-    ttk.Button(buttons, text="한 번 허용", command=allow).pack(side="right")
-    deny = ttk.Button(buttons, text="거절", command=root.destroy)
+    ttk.Button(buttons, text=tr("Allow once"), command=allow).pack(side="right")
+    deny = ttk.Button(buttons, text=tr("Deny"), command=root.destroy)
     deny.pack(side="right", padx=8)
     deny.focus_set()
     root.bind("<Escape>", lambda _: root.destroy())

@@ -10,14 +10,14 @@ from urllib.request import urlopen
 import zipfile
 
 from transport import VERSION
+from release_files import RESOURCES
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
 NODE = "24.18.0"
 NODE_SHA = "9a4eb5f1c29c6a2e93852ead46b999e284a6a5ca8bab4d4e241d587d025a52de"
 LICENSE_SHA = "148eacf7863ef4329224a29398623077200a27194aa075569faf4a0a85566ca5"
-FILES = ("MCP Panel.exe", "mcp-panel-gateway.exe", "LICENSE", "NOTICE",
-         "panel-example.png", "profile.example.json", "README.md")
+FILES = ("MCP Panel.exe", "mcp-panel-gateway.exe", *RESOURCES)
 
 
 def version_files():
@@ -87,6 +87,9 @@ def stage_oauth(folder):
 
 
 def build():
+    for name in RESOURCES:
+        (DIST/name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT/name, DIST/name)
     target = DIST / f"mcp-panel-{VERSION}-windows-x64.zip"
     with tempfile.TemporaryDirectory(dir=ROOT/"build") as tmp:
         base = Path(tmp)

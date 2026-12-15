@@ -1,3 +1,4 @@
+from i18n import tr
 import json
 from pathlib import Path
 import runpy
@@ -52,8 +53,8 @@ class LocalPorts(unittest.TestCase):
         with patch.object(ports,"listeners",return_value={("::1",1234)}) as check:
             state=ports.lookup(groups)
             check.assert_called_once_with({1234,4321})
-            self.assertIn("열림 1",ports.summary(state))
-            self.assertIn("닫힘 1",ports.summary(state))
+            self.assertIn(tr("Open")+" 1",ports.summary(state))
+            self.assertIn(tr("Closed")+" 1",ports.summary(state))
 
     def test_port_mapping_tracks_current_json_and_can_be_removed(self):
         file=self.folder/"port.json"
@@ -63,14 +64,14 @@ class LocalPorts(unittest.TestCase):
         ports.set_source("helper",str(file))
         groups=ports.targets(rows,ports.load_settings())
         self.assertEqual(list(groups.values()),[("A",)])
-        self.assertIn("확인 불가",ports.summary(ports.lookup(groups)))
+        self.assertIn(tr("Unknown"),ports.summary(ports.lookup(groups)))
         with patch.object(ports,"listeners",return_value={("0.0.0.0",4567)}):
             file.write_text('{"port":4567,"other":"sensitive"}')
             summary=ports.summary(ports.lookup(groups))
-            self.assertIn("helper  열림",summary)
+            self.assertIn("helper  "+tr("Open"),summary)
             self.assertNotIn("sensitive",summary)
             file.write_text('{"port":4568}')
-            self.assertIn("닫힘",ports.summary(ports.lookup(groups)))
+            self.assertIn(tr("Closed"),ports.summary(ports.lookup(groups)))
         ports.set_source("helper","1234")
         self.assertEqual(ports.load_settings(),{"helper":1234})
         ports.set_source("helper","")
@@ -92,7 +93,7 @@ class LocalPorts(unittest.TestCase):
         with patch.object(ports,"listeners",return_value={("::",1234),("10.0.0.1",5678)}):
             status=ports.lookup(keys)
             self.assertEqual(list(status.values()),[(1234,True),(1234,False),(5678,False)])
-            self.assertIn("3개",ports.summary(status))
+            self.assertIn(tr("{0} local ports   ").format(3).strip(),ports.summary(status))
         with patch.object(ports,"listeners",side_effect=PermissionError()):
             self.assertTrue(all(s is None for p,s in ports.lookup(keys).values()))
 
@@ -134,10 +135,10 @@ class LocalPorts(unittest.TestCase):
         items=[normalize({"command":"app","env":{"DATA_DIR":path}})
                for path in (r"C:\work\first",r"C:\work\second")]
         explanation=panel["difference_notes"](items)
-        self.assertIn("경로",explanation)
+        self.assertIn(tr("Paths set in environment variables differ by agent."),explanation)
         self.assertNotIn("work",explanation)
         items=[normalize({"command":"app"}),normalize({"command":"app","enabled_tools":["a"],"tool_timeout_sec":200})]
-        self.assertIn("호출 제한 · 허용 목록",panel["difference_notes"](items))
+        self.assertIn(tr("Call timeout")+" · "+tr("Allowlist"),panel["difference_notes"](items))
 
     def test_show_only_differing_keys_and_policy_summary(self):
         a=normalize({"command":"run","env":{"APP_HOME":"private1","SAME":"same"}})
@@ -145,10 +146,10 @@ class LocalPorts(unittest.TestCase):
                      "enabled_tools":["a","b"],"tool_timeout_sec":300})
         a["index"]="cached"
         panel["difference_notes"]([a,b])
-        self.assertIn("변수 차이  ·  APP_HOME",a["notes"])
-        self.assertIn("호출 제한  ·  기본 120초",a["notes"])
-        self.assertIn("호출 제한  ·  300초",b["notes"])
-        self.assertIn("허용 목록  ·  2개 지정",b["notes"])
+        self.assertIn(tr("Variable differs  ·  ")+"APP_HOME",a["notes"])
+        self.assertIn(tr("{0} timeout  ·  default {1}s").format(tr("Call"),120),a["notes"])
+        self.assertIn(tr("{0} timeout  ·  {1}s").format(tr("Call"),300),b["notes"])
+        self.assertIn(tr("Allowlist")+"  ·  "+tr("{0} set").format(2),b["notes"])
         for secret in ("private","SAME"):
             self.assertNotIn(secret,str(a["notes"]+b["notes"]))
         self.assertEqual(normalize({"enabled_tools":["b","a"]})["compare"],

@@ -1,3 +1,4 @@
+from i18n import tr
 import json
 import runpy
 from pathlib import Path
@@ -216,12 +217,12 @@ class ManagedProfiles(unittest.TestCase):
             self.assertEqual(gui.errors, {})
             gui.select("sample")
             dialog = gui.assignment_dialog("Antigravity")
-            widget(dialog, ttk.Button, "배정 저장").invoke()
+            widget(dialog, ttk.Button, tr("Save assignment")).invoke()
             self.assertIn("sample", load_profile(manage.profile("antigravity")))
             gui.select("sample")
             dialog = gui.assignment_dialog()
             widget(dialog, ttk.Checkbutton, "Antigravity").invoke()
-            widget(dialog, ttk.Button, "배정 저장").invoke()
+            widget(dialog, ttk.Button, tr("Save assignment")).invoke()
             self.assertNotIn("sample", load_profile(manage.profile("antigravity")))
             self.assertTrue(gui.modes["Codex"])
             dialog = gui.exposure_dialog()
@@ -230,12 +231,12 @@ class ManagedProfiles(unittest.TestCase):
                       if isinstance(c, ttk.Combobox)]
             self.assertEqual(len(combos), 2)
             combos[0].current(0)
-            widget(dialog, ttk.Button, "저장").invoke()
+            widget(dialog, ttk.Button, tr("Save")).invoke()
             self.assertFalse(gui.modes["Codex"])
             self.assertTrue(gui.modes["Antigravity"])
             dialog = gui.exposure_dialog()
-            widget(dialog, ttk.Button, "연결 해제").invoke()
+            widget(dialog, ttk.Button, tr("Disconnect")).invoke()
             self.assertNotIn("Claude Code", gui.modes)
             win=gui.setup_dialog("Claude Code",gui.exposure_dialog())
-            widget(win,ttk.Button,"연결하기").invoke()
+            widget(win,ttk.Button,tr("Connect now")).invoke()
             self.assertIn("Claude Code",gui.modes)

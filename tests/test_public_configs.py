@@ -1,3 +1,4 @@
+from i18n import tr
 import json
 import os
 from pathlib import Path
@@ -198,7 +199,7 @@ class Editing(unittest.TestCase):
             self.assertTrue(value.cget("show"))
             value.delete(0,"end")
             value.insert(0,"D:/Custom Path")
-            next(w for w in widgets(form) if type(w) is ttk.Button and w.cget("text")=="적용").invoke()
+            next(w for w in widgets(form) if type(w) is ttk.Button and w.cget("text")==tr("Apply")).invoke()
             self.assertEqual(self.current(),old)
             edit.submit()
             self.assertEqual(self.current(),dict(old,codex=dict(old["codex"],env={"DATA_DIR":"D:/Custom Path"})))
@@ -216,9 +217,9 @@ class Editing(unittest.TestCase):
             def click(kind,label):
                 next(w for w in widgets(sync) if type(w) is kind and w.cget("text")==label).invoke()
             click(ttk.Checkbutton,"Pi")
-            click(ttk.Checkbutton,"호출 제한")
-            click(ttk.Button,"변경 미리보기")
+            click(ttk.Checkbutton,tr("Call timeout"))
+            click(ttk.Button,tr("Preview changes"))
             self.assertEqual(self.current(),before)
-            click(ttk.Button,"저장 및 적용")
+            click(ttk.Button,tr("Save & apply"))
             for c in ("pi","codex"):before[c]["tool_timeout_sec"]=900
             self.assertEqual(self.current(),before)

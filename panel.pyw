@@ -13,6 +13,8 @@ from tkinter import font, ttk, messagebox, filedialog
 from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import i18n
+from i18n import tr
 from gateway import Gateway, Server, load_profile
 from manage import CLIENTS, GATE, profile, add_oauth, edit_profiles, discover_clients, snippet
 from editor import Editor, history_text, LABELS
@@ -57,34 +59,34 @@ def normalize(v):
     if not isinstance(env,dict):raise ValueError("Invalid environment.")
     off = v.get("enabled") is False or v.get("disabled") is True
     auth = []
-    for k,label in [("headersHelper","동적 헤더"),("env_http_headers","환경 변수 헤더"),
-                    ("bearer_token_env_var","토큰 변수"),("oauth","OAuth"),("auth","인증 설정")]:
+    for k,label in [("headersHelper",tr("Dynamic headers")),("env_http_headers",tr("Env headers")),
+                    ("bearer_token_env_var",tr("Token variable")),("oauth","OAuth"),("auth",tr("Auth config"))]:
         if v.get(k): auth.append(label)
-    if v.get("headers") or v.get("http_headers"): auth.append("헤더 지정")
-    if "MCP_REMOTE_CONFIG_DIR" in env: auth.append("공유 OAuth")
+    if v.get("headers") or v.get("http_headers"): auth.append(tr("Custom headers"))
+    if "MCP_REMOTE_CONFIG_DIR" in env: auth.append(tr("Shared OAuth"))
     extra = []
-    if env: extra.append(f"환경 변수 {len(env)}개")
+    if env: extra.append(tr("Environment variables  ·  {0}").format(len(env)))
     refs=len(v.get("env_vars") or [])+len(v.get("env_from") or {})
-    if refs:extra.append(f"전달 변수 {refs}개")
-    if args: extra.append(f"인수 {len(args)}개")
-    if v.get("enabled_tools") is not None: extra.append(f"허용 도구 {len(v['enabled_tools'])}개")
-    if v.get("confirm_tools"): extra.append("개별 승인")
-    if v.get("disabled_tools"): extra.append("차단 목록")
-    if v.get("pinned_tools"): extra.append(f"바로 노출 {len(v['pinned_tools'])}개")
-    if v.get("read_tools"): extra.append("읽기 필터")
-    if "toolExposure" in v: extra.append("도구별 노출")
-    if "omit_tools_from" in v: extra.append("노출 제한")
+    if refs:extra.append(tr("Forwarded variables  ·  {0}").format(refs))
+    if args: extra.append(tr("Arguments  ·  {0}").format(len(args)))
+    if v.get("enabled_tools") is not None: extra.append(tr("Allowed tools  ·  {0}").format(len(v['enabled_tools'])))
+    if v.get("confirm_tools"): extra.append(tr("Per-call approval"))
+    if v.get("disabled_tools"): extra.append(tr("Blocklist"))
+    if v.get("pinned_tools"): extra.append(tr("{0} pinned").format(len(v['pinned_tools'])))
+    if v.get("read_tools"): extra.append(tr("Read filter"))
+    if "toolExposure" in v: extra.append(tr("Per-tool exposure"))
+    if "omit_tools_from" in v: extra.append(tr("Exposure limit"))
     if v.get("exposure") in ("direct","hidden","deferred","codemode"): extra.append(v["exposure"])
-    if any("timeout" in k for k in v): extra.append("시간 제한")
-    if v.get("required"): extra.append("필수")
+    if any("timeout" in k for k in v): extra.append(tr("Timeouts"))
+    if v.get("required"): extra.append(tr("Required"))
     if cmd:
         dest = ntpath.basename(cmd)
     else:
         try:
             u=urlsplit(url)
-            dest=(u.hostname or "주소 미확인")+(f":{u.port}" if u.port else "")
+            dest=(u.hostname or tr("Unknown host"))+(f":{u.port}" if u.port else "")
         except ValueError:
-            dest="주소 미확인"
+            dest=tr("Unknown host")
     ignored={"env_from","type","url","serverUrl","httpUrl","command","args","env","env_vars","enabled",
              "disabled","description","headers","http_headers","headersHelper","env_http_headers",
              "bearer_token_env_var","auth","oauth"}
@@ -97,9 +99,9 @@ def normalize(v):
     if not cmd:
         refs.update(v.get("env_http_headers") or {})
         if v.get("bearer_token_env_var"):refs["Authorization"]=v["bearer_token_env_var"]
-    labels = {"연결 방식":typ, "사용 여부":off, "대상":(ntpath.normcase(cmd) if cmd else url),
-              "인수":args, "인증 방식":auth, "환경 변수":(env,refs),
-              "옵션":options}
+    labels = {"transport":typ, "disabled":off, "target":(ntpath.normcase(cmd) if cmd else url),
+              "args":args, "auth":auth, "env":(env,refs),
+              "options":options}
     return {"type":typ, "dest":dest, "off":off, "auth":", ".join(auth),
             "endpoint":None if cmd else local_ports.endpoint(url),
             "options":"  ·  ".join(extra), "compare": labels}
@@ -112,39 +114,39 @@ def changed_keys(mappings):
 
 
 def difference_notes(active):
-    envs=[v["compare"]["환경 변수"] for v in active]
+    envs=[v["compare"]["env"] for v in active]
     variables=changed_keys([e[0] for e in envs])
     variables+=changed_keys([e[1] for e in envs])
-    options=changed_keys([v["compare"]["옵션"] for v in active])
+    options=changed_keys([v["compare"]["options"] for v in active])
     for item in active:
-        cfg=item["compare"]["옵션"]
-        notes=["변수 차이  ·  "+key for key in variables]
+        cfg=item["compare"]["options"]
+        notes=[tr("Variable differs  ·  ")+key for key in variables]
         for key in options:
             if key in ("startup_timeout_sec","tool_timeout_sec"):
-                title,default=("시작",10) if key=="startup_timeout_sec" else ("호출",120)
+                title,default=(tr("Startup"),10) if key=="startup_timeout_sec" else (tr("Call"),120)
                 if key in cfg and type(cfg[key]) in (int,float):
-                    notes.append(f"{title} 제한  ·  {cfg[key]}초")
+                    notes.append(tr("{0} timeout  ·  {1}s").format(title, cfg[key]))
                 elif "index" in item:
-                    notes.append(f"{title} 제한  ·  기본 {default}초")
+                    notes.append(tr("{0} timeout  ·  default {1}s").format(title, default))
                 else:
-                    notes.append(f"{title} 제한  ·  미지정")
+                    notes.append(tr("{0} timeout  ·  not set").format(title))
             elif key in ("enabled_tools","disabled_tools"):
-                title="허용 목록" if key=="enabled_tools" else "차단 목록"
-                notes.append(title+"  ·  "+(f"{len(cfg[key])}개 지정" if isinstance(cfg.get(key),list) else "미지정"))
+                title=tr("Allowlist") if key=="enabled_tools" else tr("Blocklist")
+                notes.append(title+"  ·  "+(tr("{0} set").format(len(cfg[key])) if isinstance(cfg.get(key),list) else tr("Not set")))
             else:
-                notes.append("옵션 차이  ·  "+key)
+                notes.append(tr("Option differs  ·  ")+key)
         item["notes"]=notes
     if variables and not options and all(
             all(isinstance(e[0].get(k),str) and ntpath.isabs(e[0][k]) for k in variables)
             for e in envs):
-        return "환경 변수에 지정된 경로가 에이전트마다 다릅니다."
+        return tr("Paths set in environment variables differ by agent.")
     if options and not variables:
         labels=[]
-        for k,label in (("startup_timeout_sec","시작 제한"),("tool_timeout_sec","호출 제한"),
-                        ("enabled_tools","허용 목록"),("disabled_tools","차단 목록")):
+        for k,label in (("startup_timeout_sec",tr("Startup timeout")),("tool_timeout_sec",tr("Call timeout")),
+                        ("enabled_tools",tr("Allowlist")),("disabled_tools",tr("Blocklist"))):
             if k in options:labels.append(label)
-        if len(labels)==len(options):return " · ".join(labels)+" 설정이 다릅니다."
-    return "구성 문자가 같으면 비교한 설정이 같습니다."
+        if len(labels)==len(options):return " · ".join(labels)+tr(" settings differ.")
+    return tr("Same config letter means the compared settings match.")
 
 def snapshot():
     clients,errors,modes={},{},{}
@@ -160,15 +162,15 @@ def snapshot():
                 del clients[app][GATE]
                 for n,cfg in load_profile(PROFILES[app]).items():
                     if n in clients[app]:
-                        errors[app]="중복 등록"
+                        errors[app]=tr("Duplicate entry")
                     item=normalize(cfg)
                     server=Server(PROFILES[app],n,cfg)
                     cached=server.cached
-                    item["index"]="목록 없음" if cached is None else f"도구 {len(cached)}개"
-                    if server.stale:item["index"]+=" · 7일 경과"
+                    item["index"]=tr("No tool list") if cached is None else tr("Tools  ·  {0}").format(len(cached))
+                    if server.stale:item["index"]+=tr(" · over 7 days old")
                     clients[app][n]=item
         except Exception:
-            errors[app]="읽기 실패"
+            errors[app]=tr("Read failed")
             clients[app]={}
     present=sum(bool(entries) or app in modes for app,entries in clients.items())
     rows={}
@@ -177,20 +179,20 @@ def snapshot():
         active=[v for v in entries.values() if v]
         keys = active[0]["compare"]
         diffs=[k for k in keys if any(v["compare"][k]!=active[0]["compare"][k] for v in active[1:])]
-        if "연결 방식" in diffs:
-            diffs=[k for k in diffs if k not in ("대상","인수")]
+        if "transport" in diffs:
+            diffs=[k for k in diffs if k not in ("target","args")]
         variants=[]
         for v in active:
             if v["compare"] not in variants:variants.append(v["compare"])
             v["variant"]=chr(65+variants.index(v["compare"]))
         explanation=difference_notes(active)
-        different_options=changed_keys([v["compare"]["옵션"] for v in active])
+        different_options=changed_keys([v["compare"]["options"] for v in active])
         for v in active: del v["compare"]
         sections=set()
-        if set(diffs)&{"연결 방식","대상","인수"}:sections.add(0)
-        if set(diffs)&{"환경 변수","인증 방식"}:sections.add(1)
-        if "사용 여부" in diffs:sections.add(2)
-        if "옵션" in diffs:
+        if set(diffs)&{"transport","target","args"}:sections.add(0)
+        if set(diffs)&{"env","auth"}:sections.add(1)
+        if "disabled" in diffs:sections.add(2)
+        if "options" in diffs:
             sections.update(3 if k in POLICIES or k in ("toolExposure","exposure","omit_tools_from") else 2
                             for k in different_options)
         rows[name]={"entries":entries, "diffs":diffs, "sections":sorted(sections), "explanation":explanation,
@@ -214,16 +216,20 @@ def shade(color, amount=0.08):
 
 
 CHIPS={"STDIO":("#285C74","#E7F1FA"),"HTTP":("#136757","#DCF4EB"),"SSE":("#6D4F91","#F4ECFF"),
-       "꺼짐":(AMBER,AMBER_BG)}
-HELP=("사용 순서\n"
-      "1. 에이전트 연결  ·  사용할 에이전트 설정에 mcp-panel 게이트웨이를 추가합니다.\n"
-      "2. 서버 추가  ·  명령·URL을 직접 입력하거나 JSON·TOML 예시를 가져옵니다. OAuth 서버는 별도 메뉴를 사용합니다.\n"
-      "3. 관리  ·  서버를 선택하고 ‘관리 → 연결 및 갱신’으로 도구 목록을 저장합니다.\n"
-      "4. 비교  ·  ‘설정 차이’ 탭에서 에이전트별로 다른 항목을 확인하고 바로 편집합니다.\n\n"
-      "단축키\n"
-      "Ctrl+N 서버 추가   ·   Ctrl+I 가져오기   ·   Ctrl+F 검색   ·   Esc 검색 지우기\n"
-      "↑ ↓ 서버 선택   ·   Enter 편집   ·   Ctrl+1~4 보기 전환   ·   F5 새로 고침\n\n"
-      "헤더 값, 환경 변수 값과 실행 인수는 화면에 표시하지 않습니다.")
+       tr("Off"):(AMBER,AMBER_BG)}
+HELP = tr(
+    "Getting started\n"
+    "1. Connect agents  ·  Add the mcp-panel gateway to the config of each agent you use.\n"
+    "2. Add server  ·  Enter a command or URL, or import a JSON or TOML sample. OAuth servers have their own menu item.\n"
+    "3. Manage  ·  Select a server and save its tool list with ‘Manage → Connect & refresh’.\n"
+    "4. Compare  ·  Review per-agent differences in the ‘Differences’ tab and edit them directly.\n"
+    "\n"
+    "Shortcuts\n"
+    "Ctrl+N Add server   ·   Ctrl+I Import   ·   Ctrl+F Search   ·   Esc Clear search\n"
+    "↑ ↓ Select server   ·   Enter Edit   ·   Ctrl+1~4 Switch view   ·   F5 Refresh\n"
+    "\n"
+    "The comparison hides header values, environment values and command arguments."
+)
 
 
 class Panel:
@@ -254,7 +260,7 @@ class Panel:
         self.narrow=self.compact=None
         self.detail_key=None
         self.wraps=[]
-        self.tabs=("전체","설정 차이","일부 등록","비활성")
+        self.tabs=(tr("All"),tr("Differences"),tr("Partial"),tr("Disabled"))
         self.build_menu()
         self.build_header()
         self.build_filters()
@@ -335,42 +341,80 @@ class Panel:
             m=tk.Menu(bar,tearoff=0)
             bar.add_cascade(label=title,menu=m)
             return m
-        m=menu("파일")
-        m.add_command(label="새로 고침",accelerator="F5",command=self.refresh)
+        m=menu(tr("File"))
+        m.add_command(label=tr("Refresh"),accelerator="F5",command=self.refresh)
         files=tk.Menu(m,tearoff=0)
         for app in FILES:files.add_command(label=app,command=lambda a=app:self.reveal(a))
-        m.add_cascade(label="에이전트 설정 파일 위치",menu=files)
+        m.add_cascade(label=tr("Agent config file locations"),menu=files)
         m.add_separator()
-        m.add_command(label="종료",command=self.root.destroy)
-        m=menu("서버")
-        m.add_command(label="서버 추가…",accelerator="Ctrl+N",command=lambda:Editor(self))
-        m.add_command(label="OAuth 서버 추가…",command=self.oauth_dialog)
-        m.add_command(label="JSON · TOML에서 가져오기…",accelerator="Ctrl+I",command=self.import_dialog)
+        m.add_command(label=tr("Exit"),command=self.root.destroy)
+        m=menu(tr("Server"))
+        m.add_command(label=tr("Add server…"),accelerator="Ctrl+N",command=lambda:Editor(self))
+        m.add_command(label=tr("Add OAuth server…"),command=self.oauth_dialog)
+        m.add_command(label=tr("Import from JSON · TOML…"),accelerator="Ctrl+I",command=self.import_dialog)
         m.add_separator()
-        m.add_command(label="선택한 서버 편집",accelerator="Enter",command=self.open_selected)
-        m.add_command(label="선택한 서버 관리…",command=lambda:self.selected_action("manage"))
-        m.add_command(label="에이전트 배정 변경…",command=lambda:self.selected_action("assign"))
-        m=menu("에이전트")
-        m.add_command(label="연결 및 도구 노출…",command=self.exposure_dialog)
+        m.add_command(label=tr("Edit selected server"),accelerator="Enter",command=self.open_selected)
+        m.add_command(label=tr("Manage selected server…"),command=lambda:self.selected_action("manage"))
+        m.add_command(label=tr("Assign agents…"),command=lambda:self.selected_action("assign"))
+        m=menu(tr("Agents"))
+        m.add_command(label=tr("Connection & tool exposure…"),command=self.exposure_dialog)
         each=tk.Menu(m,tearoff=0)
-        for app in FILES:each.add_command(label=app+" 연결…",command=lambda a=app:self.agent_action(a))
-        m.add_cascade(label="에이전트별 연결",menu=each)
-        m.add_command(label="다른 클라이언트용 설정…",command=self.clients_dialog)
-        m.add_command(label="로컬 포트…",command=self.port_dialog)
-        m=menu("보기")
+        for app in FILES:each.add_command(label=tr("Connect {0}…").format(app),command=lambda a=app:self.agent_action(a))
+        m.add_cascade(label=tr("Per-agent connection"),menu=each)
+        m.add_command(label=tr("Config for other clients…"),command=self.clients_dialog)
+        m.add_command(label=tr("Local ports…"),command=self.port_dialog)
+        m=menu(tr("View"))
         self.view=tk.IntVar(value=0)
         for i,name in enumerate(self.tabs):
             m.add_radiobutton(label=name,variable=self.view,value=i,accelerator=f"Ctrl+{i+1}",
                               command=lambda i=i:self.switch(i))
         m.add_separator()
-        m.add_command(label="서버 검색",accelerator="Ctrl+F",command=self.focus_search)
-        m=menu("통계")
-        m.add_command(label="사용 통계…",command=self.usage_dialog)
-        m.add_command(label="바로 노출 추천…",command=self.recommendation_dialog)
-        m=menu("도움말")
-        m.add_command(label="사용 순서와 단축키",command=lambda:messagebox.showinfo("MCP Panel 사용 안내",HELP,parent=self.root))
+        m.add_command(label=tr("Search servers"),accelerator="Ctrl+F",command=self.focus_search)
+        language=tk.Menu(m,tearoff=0)
+        self.language=tk.StringVar(self.root, i18n.preference())
+        for value,label in zip(i18n.CHOICES, (tr("System"), "English", "한국어")):
+            language.add_radiobutton(label=label, value=value, variable=self.language,
+                                     command=self.change_language)
+        m.add_cascade(label=tr("Language"), menu=language)
+        m=menu(tr("Stats"))
+        m.add_command(label=tr("Usage…"),command=self.usage_dialog)
+        m.add_command(label=tr("Pin suggestions…"),command=self.recommendation_dialog)
+        m=menu(tr("Help"))
+        m.add_command(label=tr("Getting started & shortcuts"),command=lambda:messagebox.showinfo(tr("MCP Panel guide"),HELP,parent=self.root))
         m.add_command(label=f"MCP Panel {VERSION}",state="disabled")
         self.root.configure(menu=bar)
+
+    def change_language(self):
+        choice = self.language.get()
+        try:
+            i18n.save_preference(choice)
+        except OSError:
+            self.language.set(i18n.preference())
+            messagebox.showerror(tr("Language"), tr("Could not save the language setting."), parent=self.root)
+            return
+        if i18n.resolve(choice) == i18n.LANGUAGE:
+            return
+        # An editor or a pending operation must never be closed by a language change.
+        if any(isinstance(w, tk.Toplevel) for w in self.root.winfo_children()):
+            messagebox.showinfo(tr("Language"), tr("Language will change the next time you open MCP Panel."),
+                                parent=self.root)
+            return
+        if not messagebox.askyesno(tr("Language"), tr("Restart MCP Panel now to change the language?"),
+                                   parent=self.root):
+            return
+        command = [sys.executable]
+        env = os.environ.copy()
+        if getattr(sys, "frozen", False):
+            env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+        else:
+            command.extend(["-I", "-B", str(Path(__file__).resolve())])
+        try:
+            subprocess.Popen(command, env=env)
+        except OSError:
+            messagebox.showinfo(tr("Language"), tr("Language will change the next time you open MCP Panel."),
+                                parent=self.root)
+            return
+        self.root.destroy()
 
     def build_header(self):
         p=self.p
@@ -383,18 +427,18 @@ class Panel:
             logo.create_rectangle(p(x),p(y),p(x+12),p(y+12),fill=color,outline="")
         self.brand=self.label(top,"MCP Panel",20,"white",True)
         self.brand.pack(side="left")
-        self.subtitle=self.label(top,"에이전트별 MCP 서버 관리",12,HEADER_TEXT)
-        add=tk.Menubutton(top,text="＋ 서버 추가  ▾",font=self.f(13,True),bg="#B8F1E4",fg=INK,relief="flat",bd=0,
+        self.subtitle=self.label(top,tr("Manage MCP servers per agent"),12,HEADER_TEXT)
+        add=tk.Menubutton(top,text=tr("＋ Add server  ▾"),font=self.f(13,True),bg="#B8F1E4",fg=INK,relief="flat",bd=0,
                           activebackground="#D0F5EC",activeforeground=INK,cursor="hand2",padx=p(13),pady=p(6),
                           direction="below")
         menu=tk.Menu(add,tearoff=0,font=self.f(13))
-        menu.add_command(label="명령 · URL 직접 입력",command=lambda:Editor(self))
-        menu.add_command(label="OAuth 로그인 서버",command=self.oauth_dialog)
-        menu.add_command(label="JSON · TOML 예시 가져오기",command=self.import_dialog)
+        menu.add_command(label=tr("Enter a command or URL"),command=lambda:Editor(self))
+        menu.add_command(label=tr("OAuth sign-in server"),command=self.oauth_dialog)
+        menu.add_command(label=tr("Import JSON · TOML sample"),command=self.import_dialog)
         add["menu"]=menu
         add.pack(side="right",padx=(p(8),p(22)))
-        self.button(top,"사용 통계",self.usage_dialog,HEADER_BUTTON,"white").pack(side="right",padx=(p(8),0))
-        self.button(top,"에이전트 연결",self.exposure_dialog,HEADER_BUTTON,"white").pack(side="right")
+        self.button(top,tr("Usage"),self.usage_dialog,HEADER_BUTTON,"white").pack(side="right",padx=(p(8),0))
+        self.button(top,tr("Connect agents"),self.exposure_dialog,HEADER_BUTTON,"white").pack(side="right")
 
     def build_filters(self):
         p=self.p
@@ -411,7 +455,7 @@ class Panel:
         tk.Label(inner,text="⌕",font=self.f(15),bg="white",fg=MUTED).pack(side="left",padx=(p(8),0))
         self.input=tk.Entry(inner,textvariable=self.search,width=24,font=self.f(14),relief="flat",fg=INK,bd=0)
         self.input.pack(side="left",fill="x",expand=True,padx=p(6),ipady=p(6))
-        self.placeholder=tk.Label(inner,text="이름 · 주소 · 방식 검색   Ctrl+F",font=self.f(12),bg="white",fg="#91A3A7",cursor="xterm")
+        self.placeholder=tk.Label(inner,text=tr("Search servers   Ctrl+F"),font=self.f(12),bg="white",fg="#91A3A7",cursor="xterm")
         self.placeholder.bind("<Button-1>",lambda _:self.input.focus_set())
         self.clear=tk.Button(inner,text="✕",font=self.f(11,True),bg="white",fg=MUTED,relief="flat",bd=0,
                              cursor="hand2",activebackground=SOFT,command=lambda:self.search.set(""))
@@ -431,7 +475,7 @@ class Panel:
         self.info_text,self.info_color="",MUTED
         self.info=self.label(bar,"",12,MUTED)
         self.info.pack(side="left")
-        refresh=self.label(bar,"새로 고침",12,GREEN,True)
+        refresh=self.label(bar,tr("Refresh"),12,GREEN,True)
         refresh.configure(cursor="hand2")
         refresh.bind("<Button-1>",lambda _:self.refresh())
         refresh.pack(side="right")
@@ -440,7 +484,7 @@ class Panel:
         self.network=self.label(bar,"",12,GREEN,True)
         self.network.configure(cursor="hand2")
         self.network.bind("<Button-1>",lambda _:self.port_dialog())
-        self.network.bind("<Enter>",lambda _:self.hint("로컬 HTTP·SSE 서버의 포트 수신 상태입니다. 클릭하면 상세 보기"))
+        self.network.bind("<Enter>",lambda _:self.hint(tr("Listening status of local HTTP and SSE server ports. Click for details")))
         self.network.bind("<Leave>",lambda _:self.hint())
         self.network.pack(side="right",padx=(0,p(14)))
 
@@ -501,8 +545,8 @@ class Panel:
             self.port_error=True
         if not self.port_groups or self.port_state.keys()!=self.port_groups.keys():
             self.port_state={}
-            self.network.configure(text="로컬 포트 확인 중…" if self.port_groups else "")
-        self.time.configure(text="확인 "+datetime.datetime.now().strftime("%H:%M:%S"))
+            self.network.configure(text=tr("Checking local ports…") if self.port_groups else "")
+        self.time.configure(text=tr("Checked ")+datetime.datetime.now().strftime("%H:%M:%S"))
         self.detail_key=None
         self.layout()
         self.scan()
@@ -568,12 +612,11 @@ class Panel:
             sections=self.rows[self.selected]["sections"]
             preferred=[a for a in apps if self.rows[self.selected]["entries"][a].get("notes")] if sections else []
             return self.edit_server((preferred or apps)[0])
-        messagebox.showinfo("직접 등록",self.selected+"은(는) 에이전트 설정 파일에 직접 등록된 서버입니다.\n"
-                            "패널에서 편집하려면 에이전트를 연결하고 해당 프로필에 서버를 추가하세요.",parent=self.root)
+        messagebox.showinfo(tr("Direct entry"),tr("{0} is registered directly in the agent's config file.\nTo edit it in the panel, connect the agent and add the server to its profile.").format(self.selected),parent=self.root)
     def selected_action(self,kind):
         apps=self.owned()
         if not apps:
-            messagebox.showinfo("서버 선택","패널 프로필에 등록된 서버를 먼저 선택하세요.",parent=self.root)
+            messagebox.showinfo(tr("Select a server"),tr("First select a server registered in a panel profile."),parent=self.root)
             return
         return self.manage(apps[0]) if kind=="manage" else self.assignment_dialog()
     def agent_action(self,app):
@@ -584,13 +627,13 @@ class Panel:
         self.select(name)
         menu=tk.Menu(self.root,tearoff=0,font=self.f(13))
         for app in self.owned(name):
-            menu.add_command(label=f"{app}  ·  편집",command=lambda a=app:self.edit_server(a))
-            menu.add_command(label=f"{app}  ·  관리",command=lambda a=app:self.manage(a))
+            menu.add_command(label=tr("{0}  ·  Edit").format(app),command=lambda a=app:self.edit_server(a))
+            menu.add_command(label=tr("{0}  ·  Manage").format(app),command=lambda a=app:self.manage(a))
         if self.owned(name):
             menu.add_separator()
-            menu.add_command(label="에이전트 배정 변경…",command=self.assignment_dialog)
+            menu.add_command(label=tr("Assign agents…"),command=self.assignment_dialog)
         else:
-            menu.add_command(label="직접 등록된 서버  ·  설정 파일에서 편집",state="disabled")
+            menu.add_command(label=tr("Direct entry  ·  edit in the config file"),state="disabled")
         try:menu.tk_popup(event.x_root,event.y_root)
         finally:menu.grab_release()
 
@@ -610,13 +653,13 @@ class Panel:
         c.tag_bind(tag,"<Leave>",lambda _:(c.configure(cursor=""),self.hint()))
     def status(self):
         msg="  ·  ".join(a+" "+e for a,e in self.errors.items())
-        if self.port_error:msg+=("  ·  " if msg else "")+"로컬 포트 설정 읽기 실패"
+        if self.port_error:msg+=("  ·  " if msg else "")+tr("Failed to read local port settings")
         if msg:self.info_text,self.info_color=msg,DANGER
         elif not self.rows:
-            self.info_text,self.info_color="시작하기  ·  ① 에이전트 연결  →  ② ＋ 서버 추가  →  ③ 관리에서 도구 목록 갱신",GREEN
+            self.info_text,self.info_color=tr("Get started  ·  ① Connect agents  →  ② ＋ Add server  →  ③ Refresh tool lists in Manage"),GREEN
         elif not self.modes:
-            self.info_text,self.info_color="에이전트를 연결하면 서버를 패널에서 추가·편집할 수 있습니다.  ·  상단 ‘에이전트 연결’",AMBER
-        else:self.info_text,self.info_color="↑↓ 선택  ·  Enter 편집  ·  오른쪽 클릭 메뉴  ·  Ctrl+F 검색  ·  값과 인수는 표시하지 않습니다",MUTED
+            self.info_text,self.info_color=tr("Connect an agent to add and edit servers in the panel.  ·  ‘Connect agents’ at the top"),AMBER
+        else:self.info_text,self.info_color=tr("↑↓ Select  ·  Enter Edit  ·  Right-click menu  ·  Ctrl+F Search  ·  Values and args are hidden"),MUTED
         self.hint()
     def draw(self):
         groups=[list(self.rows)]+[[n for n,r in self.rows.items() if r[k]] for k in ("diffs","missing","off")]
@@ -635,9 +678,9 @@ class Panel:
         c.delete("all")
         col=max(150,min(260,w*.3));cw=(w-col)/len(FILES)
         self.box(c,0,0,w,HEAD,"#EAF1F1")
-        self.txt(c,16,22,"MCP 서버",14,INK,True)
-        shown=f"{len(self.visible)}개"+(" 검색됨" if query else " 표시")
-        self.txt(c,16,43,shown+"  ·  행을 선택해 비교",11,MUTED,limit=col-20)
+        self.txt(c,16,22,tr("MCP servers"),14,INK,True)
+        shown=tr("{0}").format(len(self.visible))+(tr(" found") if query else tr(" shown"))
+        self.txt(c,16,43,shown+tr("  ·  select to compare"),11,MUTED,limit=col-20)
         for j,app in enumerate(FILES):
             x=col+(j+.5)*cw;tag=f"h{j}"
             self.box(c,col+j*cw,0,col+(j+1)*cw,HEAD,"#EAF1F1",tag)
@@ -646,13 +689,13 @@ class Panel:
             self.txt(c,x+4,21,app,12,INK,True,"center",cw-26,tag)
             count=sum(bool(v["entries"][app]) for v in self.rows.values())
             if app in self.errors:
-                label,color,bold,tip=self.errors[app],DANGER,True,"설정 파일을 읽지 못했습니다. 클릭하면 파일 위치를 엽니다."
+                label,color,bold,tip=self.errors[app],DANGER,True,tr("Couldn't read the config file. Click to open its location.")
             elif app in self.modes:
-                label=f"{'개별 검색' if self.modes[app] else '공통 도구'} · {count}개"
-                color,bold,tip=MUTED,False,"연결됨. 클릭하면 도구 노출 방식을 변경합니다."
+                label=tr("{0} · {1}").format(tr("Indexed tools") if self.modes[app] else tr("Shared tools"), count)
+                color,bold,tip=MUTED,False,tr("Connected. Click to change tool exposure.")
             else:
-                label=f"＋ 연결  ·  직접 {count}개" if count else "＋ 연결"
-                color,bold,tip=GREEN,True,"클릭하면 이 에이전트에 게이트웨이를 연결합니다."
+                label=tr("＋ Connect  ·  {0} direct").format(count) if count else tr("＋ Connect")
+                color,bold,tip=GREEN,True,tr("Click to connect the gateway to this agent.")
             self.txt(c,x,43,label,11,color,bold,"center",cw-6,tag)
             self.link(c,tag,lambda a=app:self.agent_action(a),app+"  ·  "+tip)
         self.box(c,0,HEAD-1,w,HEAD,RULE)
@@ -663,14 +706,14 @@ class Panel:
             if chosen:self.box(c,0,y,4,y+ROW-1,GREEN,tag)
             self.txt(c,16,y+18,name,14,GREEN if chosen else INK,True,"w",col-24,tag)
             if r["diffs"]:
-                sub,fg="설정 차이  ·  "+" · ".join(("기본","환경","실행","권한")[k] for k in r["sections"]),AMBER
-            elif r["missing"]:sub,fg=f"{r['count']}곳에만 등록",MUTED
-            elif r["count"]>1:sub,fg=f"{r['count']}곳 등록  ·  설정 일치","#3F7F73"
-            else:sub,fg="한 곳에 등록",MUTED
+                sub,fg=tr("Differences  ·  ")+" · ".join((tr("Basics"),tr("Env"),tr("Runtime"),tr("Permissions"))[k] for k in r["sections"]),AMBER
+            elif r["missing"]:sub,fg=tr("Assigned to {0}").format(r['count']),MUTED
+            elif r["count"]>1:sub,fg=tr("In {0} agents  ·  settings match").format(r['count']),"#3F7F73"
+            else:sub,fg=tr("In one agent"),MUTED
             self.txt(c,16,y+36,sub,11,fg,r["diffs"]!=[],"w",col-24,tag)
             for j,(app,v) in enumerate(r["entries"].items()):
                 x=col+(j+.5)*cw
-                label="확인 불가" if app in self.errors else "—" if not v else "꺼짐" if v["off"] else v["type"]
+                label=tr("Unknown") if app in self.errors else "—" if not v else tr("Off") if v["off"] else v["type"]
                 if v and r["diffs"] and cw>=78:label+="  "+v["variant"]
                 color,chip=CHIPS.get(label.split()[0],(MUTED,"#F3F5F6"))
                 if v:
@@ -690,33 +733,33 @@ class Panel:
     def draw_empty(self,c,w,query):
         y=self.HEAD+34
         if self.rows:
-            self.txt(c,w/2,y,"조건에 맞는 서버가 없습니다",15,MUTED,False,"center")
+            self.txt(c,w/2,y,tr("No matching servers"),15,MUTED,False,"center")
             parts=[]
-            if query:parts.append(("검색어 지우기",lambda:self.search.set("")))
-            if self.tab:parts.append(("전체 보기",lambda:self.switch(0)))
+            if query:parts.append((tr("Clear search"),lambda:self.search.set("")))
+            if self.tab:parts.append((tr("Show all"),lambda:self.switch(0)))
             for k,(text,cmd) in enumerate(parts):
                 x=w/2+(k-(len(parts)-1)/2)*130
                 self.txt(c,x,y+32,text,13,GREEN,True,"center",tag=f"e{k}")
                 self.link(c,f"e{k}",cmd)
             return y+60
-        steps=[(bool(self.modes),"에이전트 연결",
-                "Claude Code, Codex 등 사용할 에이전트 설정에 mcp-panel 게이트웨이 항목 하나를 추가합니다. 다른 서버는 유지됩니다.",
-                [("에이전트 연결 →",self.exposure_dialog)]),
-               (False,"MCP 서버 추가",
-                "명령이나 URL을 직접 입력하거나, 공개 문서의 JSON·TOML 예시를 붙여 넣어 가져옵니다.",
-                [("＋ 서버 추가 →",lambda:Editor(self)),("가져오기 →",self.import_dialog),("OAuth 서버 →",self.oauth_dialog)]),
-               (False,"도구 목록 갱신",
-                "목록에서 서버를 선택하고 ‘관리 → 연결 및 갱신’으로 도구 목록을 저장한 뒤 에이전트에서 MCP를 다시 연결합니다.",[])]
+        steps=[(bool(self.modes),tr("Connect agents"),
+                tr("Adds one mcp-panel gateway entry to the config of each agent you use, such as Claude Code or Codex. Other servers are kept."),
+                [(tr("Connect agents →"),self.exposure_dialog)]),
+               (False,tr("Add MCP servers"),
+                tr("Enter a command or URL, or paste a JSON or TOML sample from public docs to import it."),
+                [(tr("＋ Add server →"),lambda:Editor(self)),(tr("Import →"),self.import_dialog),(tr("OAuth server →"),self.oauth_dialog)]),
+               (False,tr("Refresh tool lists"),
+                tr("Select a server, save its tool list with ‘Manage → Connect & refresh’, then reconnect MCP in the agent."),[])]
         x0=max(24,min(60,w*.06));width=min(w-x0-24,620)
-        self.txt(c,x0,y,"MCP Panel 시작하기",19,INK,True)
-        self.txt(c,x0,y+28,"세 단계로 에이전트와 서버를 연결합니다.",12,MUTED)
+        self.txt(c,x0,y,tr("Get started with MCP Panel"),19,INK,True)
+        self.txt(c,x0,y+28,tr("Connect agents and servers in three steps."),12,MUTED)
         y+=62
         for k,(done,title,desc,actions) in enumerate(steps):
             active=not done and all(s[0] for s in steps[:k])
             fill=GREEN if done else (GREEN_BG if active else "#EDF3F4")
             c.create_oval(*map(self.p,(x0,y,x0+28,y+28)),fill=fill,outline="")
             self.txt(c,x0+14,y+14,"✓" if done else str(k+1),13,"white" if done else (GREEN if active else MUTED),True,"center")
-            self.txt(c,x0+42,y+14,title+("  ·  완료" if done else ""),15,INK if active or done else MUTED,True)
+            self.txt(c,x0+42,y+14,title+(tr("  ·  done") if done else ""),15,INK if active or done else MUTED,True)
             item=c.create_text(self.p(x0+42),self.p(y+34),text=desc,font=self.f(12),fill=MUTED,anchor="nw",
                                width=self.p(width-42))
             box=c.bbox(item)
@@ -742,34 +785,34 @@ class Panel:
         body=self.side.inner;p=self.p
         if not self.selected or self.selected not in self.rows:
             box=tk.Frame(body,bg="white");box.pack(fill="x",padx=p(18),pady=p(20))
-            self.label(box,"서버 상세",17,INK,True).pack(anchor="w")
-            text=("목록에서 서버를 선택하면 에이전트별 등록 상태와 설정 차이를 비교하고 바로 편집할 수 있습니다."
-                  if self.rows else "아직 표시할 서버가 없습니다. 에이전트를 연결한 다음 서버를 추가하세요.")
+            self.label(box,tr("Server details"),17,INK,True).pack(anchor="w")
+            text=(tr("Select a server to compare its per-agent entries and differences, and edit them directly.")
+                  if self.rows else tr("No servers to show yet. Connect an agent, then add a server."))
             self.wrap(box,text,12,MUTED).pack(anchor="w",pady=(p(8),p(14)))
             if not self.rows:
-                self.small(box,"에이전트 연결",self.exposure_dialog,True).pack(anchor="w")
-                self.small(box,"＋ 서버 추가",lambda:Editor(self)).pack(anchor="w",pady=p(6))
+                self.small(box,tr("Connect agents"),self.exposure_dialog,True).pack(anchor="w")
+                self.small(box,tr("＋ Add server"),lambda:Editor(self)).pack(anchor="w",pady=p(6))
             self.side.bind_wheel(body)
             return
         r=self.rows[self.selected]
         can_assign=any(v and "index" in v for v in r["entries"].values())
         head=tk.Frame(body,bg="white");head.pack(fill="x",padx=p(18),pady=(p(16),p(4)))
         line=tk.Frame(head,bg="white");line.pack(fill="x")
-        self.label(line,f"{r['count']} / {len(FILES)} 등록",12,GREEN,True).pack(side="right",anchor="n",pady=p(5))
+        self.label(line,tr("{0} / {1} added").format(r['count'], len(FILES)),12,GREEN,True).pack(side="right",anchor="n",pady=p(5))
         self.wrap(line,self.selected,19,INK,True,90).pack(side="left",anchor="w")
         if r["diffs"]:
-            reason,fg="설정 차이  ·  "+" · ".join(TABS[i] for i in r["sections"]),AMBER
-        else:reason,fg=("한 곳에 등록" if r["count"]==1 else "등록된 설정이 같습니다"),GREEN
+            reason,fg=tr("Differences  ·  ")+" · ".join(TABS[i] for i in r["sections"]),AMBER
+        else:reason,fg=(tr("In one agent") if r["count"]==1 else tr("Registered settings match")),GREEN
         self.wrap(head,reason,12,fg,True).pack(anchor="w",pady=(p(4),0))
-        self.wrap(head,r["explanation"] if r["diffs"] else "도구 수는 저장된 목록 기준입니다. ‘관리’에서 갱신하세요.",
+        self.wrap(head,r["explanation"] if r["diffs"] else tr("Tool counts come from the saved list. Refresh them in ‘Manage’."),
                   11,MUTED).pack(anchor="w",pady=(p(2),0))
         if can_assign:
             row=tk.Frame(head,bg="white");row.pack(fill="x",pady=(p(10),p(2)))
-            self.small(row,"에이전트 배정 변경",self.assignment_dialog,True).pack(side="left")
+            self.small(row,tr("Assign agents"),self.assignment_dialog,True).pack(side="left")
         for j,(app,v) in enumerate(r["entries"].items()):
             self.agent_card(body,j,app,v,r,can_assign)
         tk.Frame(body,bg=RULE,height=1).pack(fill="x")
-        self.wrap(body,"구성 문자(A, B…)가 같은 에이전트는 비교한 설정이 같습니다. 헤더 값, 환경 변수 값과 실행 인수는 표시하지 않습니다.",
+        self.wrap(body,tr("Agents with the same config letter (A, B…) have matching compared settings. Header values, env var values and run arguments are hidden."),
                   11,MUTED,indent=0).pack(anchor="w",padx=p(18),pady=p(12))
         self.side.bind_wheel(body)
     def agent_card(self,body,j,app,v,r,can_assign):
@@ -780,23 +823,23 @@ class Panel:
         tk.Frame(top,bg=COLORS[j],width=p(5),height=p(18)).pack(side="left",padx=(0,p(8)))
         self.label(top,app,14,INK,True).pack(side="left")
         if v and r["diffs"]:
-            tk.Label(top,text="구성 "+v["variant"],font=self.f(11,True),bg=GREEN_BG,fg=GREEN,padx=p(6)).pack(side="left",padx=p(8))
+            tk.Label(top,text=tr("Config ")+v["variant"],font=self.f(11,True),bg=GREEN_BG,fg=GREEN,padx=p(6)).pack(side="left",padx=p(8))
         owned=bool(v and "index" in v)
         add=not v and app in self.modes and can_assign
         connect=not v and app not in self.modes and app not in self.errors
         if owned:
-            self.small(top,"관리",lambda:self.manage(app)).pack(side="right")
-            self.small(top,"편집",lambda:self.edit_server(app),True).pack(side="right",padx=p(5))
-        elif add:self.small(top,"＋ 추가",lambda:self.assignment_dialog(app),True).pack(side="right")
-        elif connect:self.small(top,"연결",lambda:self.setup_dialog(app),True).pack(side="right")
-        else:self.small(top,"파일 위치",lambda:self.reveal(app)).pack(side="right")
+            self.small(top,tr("Manage"),lambda:self.manage(app)).pack(side="right")
+            self.small(top,tr("Edit"),lambda:self.edit_server(app),True).pack(side="right",padx=p(5))
+        elif add:self.small(top,tr("＋ Add"),lambda:self.assignment_dialog(app),True).pack(side="right")
+        elif connect:self.small(top,tr("Connect"),lambda:self.setup_dialog(app),True).pack(side="right")
+        else:self.small(top,tr("File location"),lambda:self.reveal(app)).pack(side="right")
         if not v:
-            text=self.errors.get(app) or ("등록되지 않음" if app in self.modes else "에이전트 미연결")
+            text=self.errors.get(app) or (tr("Not added") if app in self.modes else tr("Agent not connected"))
             self.label(card,text,12,DANGER if app in self.errors else MUTED).pack(anchor="w",pady=(p(6),0))
             return
-        off="꺼짐  ·  " if v["off"] else ""
+        off=tr("Off  ·  ") if v["off"] else ""
         self.wrap(card,off+v["type"]+"  ·  "+v["dest"],13,AMBER if v["off"] else INK,indent=0).pack(anchor="w",pady=(p(6),0))
-        status=(("개별 검색" if self.modes.get(app) else "공통 도구")+"  ·  "+v["index"] if owned else "직접 등록  ·  읽기 전용")
+        status=((tr("Indexed tools") if self.modes.get(app) else tr("Shared tools"))+"  ·  "+v["index"] if owned else tr("Direct entry  ·  read-only"))
         self.wrap(card,status+("  ·  "+v["auth"] if v["auth"] else ""),12,MUTED).pack(anchor="w",pady=(p(2),0))
         if v["options"]:self.wrap(card,v["options"],12,MUTED).pack(anchor="w",pady=(p(2),0))
         if v.get("notes"):
@@ -805,7 +848,7 @@ class Panel:
                 self.wrap(notes,note,12,AMBER,indent=16).pack(anchor="w",padx=p(8),pady=(p(3),p(3)))
         if owned and r["sections"]:
             row=tk.Frame(card,bg="white");row.pack(fill="x",pady=(p(7),0))
-            self.label(row,"바로 편집",11,MUTED).pack(side="left",padx=(0,p(6)))
+            self.label(row,tr("Edit here"),11,MUTED).pack(side="left",padx=(0,p(6)))
             for sec in r["sections"]:
                 b=tk.Label(row,text=TABS[sec]+" ›",font=self.f(11,True),bg="white",fg=GREEN,cursor="hand2")
                 b.bind("<Button-1>",lambda _,s=sec:self.edit_server(app,s))
@@ -828,28 +871,28 @@ class Panel:
             sources=[app for app,c in CLIENT_BY_APP.items() if expected.get(c) is not None]
             if not sources:raise ValueError()
         except Exception:
-            messagebox.showerror("배정 변경","설정이 바뀌었습니다. 새로 고침 후 다시 열어 주세요.",parent=self.root)
+            messagebox.showerror(tr("Assign"),tr("Settings have changed. Refresh and reopen."),parent=self.root)
             return
-        win,box=self.dialog("에이전트 배정",padding=20)
+        win,box=self.dialog(tr("Agent assignment"),padding=20)
         ttk.Label(box,text=name,style="Title.TLabel").pack(anchor="w")
-        ttk.Label(box,text="이 서버를 사용할 에이전트를 선택하세요.",style="Muted.TLabel").pack(anchor="w",pady=(self.p(2),self.p(10)))
-        group=ttk.LabelFrame(box,text="  사용할 에이전트  ",padding=self.p(10))
+        ttk.Label(box,text=tr("Choose the agents that use this server."),style="Muted.TLabel").pack(anchor="w",pady=(self.p(2),self.p(10)))
+        group=ttk.LabelFrame(box,text=tr("  Agents  "),padding=self.p(10))
         group.pack(fill="x")
         choices={}
         for app,client in CLIENT_BY_APP.items():
             old=expected.get(client)
             value=choices[client]=tk.BooleanVar(value=old is not None or target==app)
-            state=("꺼짐" if not old.get("enabled",True) else "등록됨") if old else "미등록"
-            if client not in expected:state="직접 등록 또는 관리 불가"
+            state=(tr("Off") if not old.get("enabled",True) else tr("Added")) if old else tr("Unassigned")
+            if client not in expected:state=tr("Direct entry or not manageable")
             ttk.Checkbutton(group,text=app+"    ·    "+state,variable=value,
                             state="normal" if client in expected else "disabled").pack(anchor="w",pady=self.p(2))
-        ttk.Label(box,text="체크하면 등록하고, 해제하면 해당 프로필에서 삭제합니다. 기존 등록의 권한과 켜짐 상태는 유지됩니다.",
+        ttk.Label(box,text=tr("Check to add, uncheck to remove from that profile. Existing permissions and on/off state are kept."),
                   style="Muted.TLabel",wraplength=self.p(430)).pack(anchor="w",pady=self.p(8))
-        ttk.Label(box,text="새로 등록할 때 복사할 설정",style="Heading.TLabel").pack(anchor="w",pady=(self.p(6),self.p(4)))
+        ttk.Label(box,text=tr("Settings to copy for new entries"),style="Heading.TLabel").pack(anchor="w",pady=(self.p(6),self.p(4)))
         origin=ttk.Combobox(box,state="readonly",values=sources)
         origin.current(0)
         origin.pack(fill="x")
-        ttk.Label(box,text="실행 인수, 환경 설정, 권한과 OAuth 계정 연결이 함께 복사됩니다.\n목록이 없는 서버는 관리에서 연결 및 갱신 후 MCP를 다시 연결하세요.",
+        ttk.Label(box,text=tr("Run arguments, environment, permissions and OAuth account link are copied together.\nFor servers without a tool list, use Connect & refresh in Manage, then reconnect MCP."),
                   style="Muted.TLabel").pack(anchor="w",pady=self.p(10))
         def submit():
             selected={c for c in expected if choices[c].get()}
@@ -859,30 +902,30 @@ class Panel:
                 win.destroy()
                 return
             summary=[]
-            if added:summary.append(origin.get()+" 설정으로 추가  ·  "+", ".join(added))
-            if removed:summary.append("등록 삭제  ·  "+", ".join(removed))
-            if not messagebox.askyesno("배정 변경 확인",name+"\n\n"+"\n".join(summary),parent=win):return
+            if added:summary.append(origin.get()+tr(" settings → add  ·  ")+", ".join(added))
+            if removed:summary.append(tr("Remove  ·  ")+", ".join(removed))
+            if not messagebox.askyesno(tr("Confirm assignment"),name+"\n\n"+"\n".join(summary),parent=win):return
             try:assign_profiles(name,CLIENT_BY_APP[origin.get()],selected,expected)
             except Exception:
-                messagebox.showerror("배정 변경 실패","프로필 변경이나 중복 등록을 확인하고 다시 열어 주세요.",parent=win)
+                messagebox.showerror(tr("Assignment failed"),tr("Check for profile changes or duplicate entries, then reopen."),parent=win)
                 return
             win.destroy()
             self.search.set("")
             self.switch(0)
             self.refresh()
             if name in self.rows:self.select(name)
-        ttk.Button(box,text="배정 저장",command=submit).pack(side="right")
-        ttk.Button(box,text="취소",command=win.destroy).pack(side="right",padx=8)
+        ttk.Button(box,text=tr("Save assignment"),command=submit).pack(side="right")
+        ttk.Button(box,text=tr("Cancel"),command=win.destroy).pack(side="right",padx=8)
         return win
 
     def port_dialog(self):
-        win,box=self.dialog("로컬 포트")
-        ttk.Label(box,text="로컬 포트",font=self.f(17,True)).pack(anchor="w")
-        ttk.Label(box,text="활성 로컬 HTTP·SSE 주소는 자동으로 표시됩니다. 30초마다 Windows의 수신 상태를 확인합니다.\n포트가 열려 있어도 MCP 연결 또는 인증이 실패할 수 있습니다.",
+        win,box=self.dialog(tr("Local ports"))
+        ttk.Label(box,text=tr("Local ports"),font=self.f(17,True)).pack(anchor="w")
+        ttk.Label(box,text=tr("Active local HTTP and SSE addresses appear automatically. Windows listening status is checked every 30 seconds.\nAn open port doesn't guarantee that MCP connection or auth will succeed."),
                   wraplength=self.p(640)).pack(anchor="w",pady=self.p(8))
         frame=ttk.Frame(box)
         frame.pack(fill="both",expand=True)
-        table=ttk.Treeview(frame,columns=("서버","주소","상태","에이전트"),show="headings",height=7)
+        table=ttk.Treeview(frame,columns=(tr("Server"),tr("Address"),tr("Status"),tr("Agents")),show="headings",height=7)
         for col,width in zip(table["columns"],(155,140,80,275)):
             table.heading(col,text=col,anchor="w")
             table.column(col,width=self.p(width),minwidth=self.p(60),anchor="w")
@@ -904,9 +947,9 @@ class Panel:
                 port,state=self.port_state.get(key,(None,None))
                 if ":" in host:host="["+host+"]"
                 address=f"{host}:{port}" if port else "—"
-                status=local_ports.LABELS[state] if key in self.port_state else "확인 중"
+                status=local_ports.LABELS[state] if key in self.port_state else tr("Checking")
                 table.insert("","end",values=(name,address,status,", ".join(apps)))
-            empty.configure(text="" if self.port_groups else "표시할 활성 로컬 포트가 없습니다.")
+            empty.configure(text="" if self.port_groups else tr("No active local ports to show."))
             table.yview_moveto(top)
         def update_table():
             render()
@@ -914,12 +957,12 @@ class Panel:
         update_table()
         win.bind("<Destroy>",lambda e:win.after_cancel(win.timer) if e.widget is win else None)
         ttk.Separator(box).pack(fill="x",pady=self.p(10))
-        ttk.Label(box,text="STDIO 서버의 로컬 포트 추가",font=self.f(13,True)).pack(anchor="w")
-        ttk.Label(box,text="서버 이름별로 포트 번호 또는 최상위 port 값이 있는 로컬 JSON 파일을 지정하세요.\n같은 이름의 STDIO 등록에만 적용됩니다. 비워서 저장하면 표시를 해제합니다.",
+        ttk.Label(box,text=tr("Add local ports for STDIO servers"),font=self.f(13,True)).pack(anchor="w")
+        ttk.Label(box,text=tr("For each server name, enter a port number or a local JSON file with a top-level port value.\nApplies only to STDIO entries with the same name. Save it empty to stop showing it."),
                   wraplength=self.p(640)).pack(anchor="w",pady=6)
         try:settings=local_ports.load_settings()
         except (OSError,ValueError):
-            ttk.Label(box,text="로컬 포트 설정 파일을 읽지 못했습니다.").pack(anchor="w")
+            ttk.Label(box,text=tr("Couldn't read the local port settings file.")).pack(anchor="w")
             return win
         names=sorted(set(settings)|{n for n,r in self.rows.items()
                                    if any(v and v["type"]=="STDIO" for v in r["entries"].values())})
@@ -941,28 +984,28 @@ class Panel:
         def submit():
             try:local_ports.set_source(select.get(),value.get().strip())
             except (ValueError,OSError):
-                messagebox.showerror("저장 실패","1~65535 사이의 포트 번호 또는 로컬 JSON 경로를 확인하세요.",parent=win)
+                messagebox.showerror(tr("Save failed"),tr("Enter a port number from 1 to 65535 or a local JSON path."),parent=win)
                 return
             win.destroy()
             self.refresh()
-        ttk.Button(row,text="파일 선택",command=choose).pack(side="left")
-        ttk.Button(row,text="저장",command=submit).pack(side="left",padx=(6,0))
+        ttk.Button(row,text=tr("Choose file"),command=choose).pack(side="left")
+        ttk.Button(row,text=tr("Save"),command=submit).pack(side="left",padx=(6,0))
         return win
 
     def setup_dialog(self,app,parent=None):
         client=CLIENT_BY_APP[app]
-        win,box=self.dialog(app+" 연결",parent)
-        ttk.Label(box,text=app+"에 게이트웨이 연결",font=self.f(16,True)).pack(anchor="w")
+        win,box=self.dialog(tr("Connect {0}").format(app),parent)
+        ttk.Label(box,text=tr("Connect the gateway to {0}").format(app),font=self.f(16,True)).pack(anchor="w")
         path=PROFILES[app]
         try:
             before=path.read_bytes() if path.exists() else None
             count=len(load_profile(path)) if before is not None else 0
         except Exception:
-            ttk.Label(box,text="프로필을 읽을 수 없습니다. 파일을 확인하세요.").pack(anchor="w")
+            ttk.Label(box,text=tr("Can't read the profile. Check the file.")).pack(anchor="w")
             return win
-        note=(f"저장된 프로필의 서버 {count}개와 해당 권한을 사용합니다." if before is not None
-              else "빈 프로필을 만듭니다. 연결한 다음 ‘＋ 서버 추가’로 서버를 추가하세요.")
-        ttk.Label(box,text=note+"\n에이전트 설정에 아래 항목 하나만 추가합니다. 다른 서버는 유지합니다.",
+        note=(tr("Uses saved servers and permissions. Servers in this profile  ·  {0}").format(count) if before is not None
+              else tr("Creates an empty profile. After connecting, add servers with ‘＋ Add server’."))
+        ttk.Label(box,text=note+tr("\nAdds only the entry below to the agent config. Other servers are kept."),
                   wraplength=self.p(570)).pack(anchor="w",pady=(self.p(8),self.p(2)))
         ttk.Label(box,text=str(FILES[app]),style="Muted.TLabel",wraplength=self.p(570)).pack(anchor="w",pady=(0,self.p(6)))
         indexed=tk.BooleanVar(value=client in INDEXED_CLIENTS)
@@ -975,7 +1018,7 @@ class Panel:
                 content=native_snippet(client,indexed.get())
                 connect.configure(state="normal")
             except Exception:
-                content="게이트웨이 실행 파일과 프로필 위치를 확인하세요."
+                content=tr("Check the gateway executable and profile location.")
                 connect.configure(state="disabled")
             display.insert("1.0",content)
             display.configure(state="disabled")
@@ -984,42 +1027,42 @@ class Panel:
                 if (path.read_bytes() if path.exists() else None)!=before:raise ValueError()
                 set_connected(client,True,indexed=indexed.get())
             except Exception:
-                messagebox.showerror("연결 실패","설정 형식, 프로필 변경, 중복된 서버 이름 또는 파일 권한을 확인하세요.",parent=win)
+                messagebox.showerror(tr("Connection failed"),tr("Check the config format, profile changes, duplicate server names or file permissions."),parent=win)
                 return
             win.destroy()
             self.refresh()
             if parent:parent.destroy()
         if client in INDEXED_CLIENTS:
-            ttk.Checkbutton(box,text="개별 검색 사용  ·  저장한 도구 목록을 에이전트에 바로 전달 (권장)",
+            ttk.Checkbutton(box,text=tr("Use Indexed tools  ·  send saved tool lists straight to the agent (recommended)"),
                             variable=indexed,command=render).pack(anchor="w")
         display.pack(fill="both",expand=True,pady=6)
-        ttk.Label(box,text="연결 후 에이전트에서 MCP를 다시 연결하세요.",style="Muted.TLabel").pack(side="left")
-        connect=ttk.Button(box,text="연결하기",command=submit)
+        ttk.Label(box,text=tr("After connecting, reconnect MCP in the agent."),style="Muted.TLabel").pack(side="left")
+        connect=ttk.Button(box,text=tr("Connect now"),command=submit)
         connect.pack(side="right")
-        ttk.Button(box,text="취소",command=win.destroy).pack(side="right",padx=8)
+        ttk.Button(box,text=tr("Cancel"),command=win.destroy).pack(side="right",padx=8)
         render()
         return win
 
     def exposure_dialog(self):
-        win,box=self.dialog("에이전트 연결",padding=20)
-        ttk.Label(box,text="에이전트 연결과 도구 노출",font=self.f(17,True)).pack(anchor="w")
-        ttk.Label(box,text="개별 검색은 저장한 도구 목록을 에이전트에 전달합니다. 공통 도구는 게이트웨이에서 검색하고 호출합니다.",
+        win,box=self.dialog(tr("Connect agents"),padding=20)
+        ttk.Label(box,text=tr("Agent connection & tool exposure"),font=self.f(17,True)).pack(anchor="w")
+        ttk.Label(box,text=tr("Indexed tools let the agent search the saved catalog. Shared tools let the gateway handle searches and calls."),
                   style="Muted.TLabel",wraplength=self.p(520)).pack(anchor="w",pady=(self.p(4),self.p(12)))
         choices={}
         initial={}
         def connection(app):
             if any(initial[c]!=bool(combo.current()) for c,combo in choices.items()):
-                messagebox.showinfo("도구 노출","변경한 노출 방식을 저장한 다음 연결을 변경하세요.",parent=win)
+                messagebox.showinfo(tr("Tool exposure"),tr("Save the exposure change before changing the connection."),parent=win)
                 return
             if app not in self.modes:
                 self.setup_dialog(app,win)
                 return
             try:
                 expected=read_config(app)[GATE]
-                if not messagebox.askyesno("연결 해제",app+" 설정에서 mcp-panel 등록만 제거할까요?\n프로필과 로그인, 다른 서버는 유지됩니다.",parent=win):return
+                if not messagebox.askyesno(tr("Disconnect"),tr("Remove the mcp-panel entry from {0}?\nYour profile, sign-ins and other servers will stay in place.").format(app),parent=win):return
                 set_connected(CLIENT_BY_APP[app],False,expected=expected)
             except Exception:
-                messagebox.showerror("해제 실패","등록 내용과 파일 권한을 확인한 후 다시 열어 주세요.",parent=win)
+                messagebox.showerror(tr("Disconnect failed"),tr("Check the entry and file permissions, then reopen."),parent=win)
                 return
             win.destroy()
             self.refresh()
@@ -1027,32 +1070,32 @@ class Panel:
             row=ttk.Frame(box)
             row.pack(fill="x",pady=self.p(4))
             ttk.Label(row,text=app,width=14,font=self.f(13,True)).pack(side="left")
-            ttk.Button(row,text="연결 해제" if app in self.modes else "연결",
+            ttk.Button(row,text=tr("Disconnect") if app in self.modes else tr("Connect"),
                        command=lambda a=app:connection(a)).pack(side="right",padx=(self.p(6),0))
-            ttk.Button(row,text="파일 위치",command=lambda a=app:self.reveal(a)).pack(side="right")
+            ttk.Button(row,text=tr("File location"),command=lambda a=app:self.reveal(a)).pack(side="right")
             if app not in self.modes:
-                ttk.Label(row,text=self.errors.get(app,"미연결"),style="Muted.TLabel").pack(side="left")
+                ttk.Label(row,text=self.errors.get(app,tr("Not connected")),style="Muted.TLabel").pack(side="left")
             elif client in INDEXED_CLIENTS:
-                combo=choices[client]=ttk.Combobox(row,state="readonly",width=16,values=["공통 도구","개별 검색 (권장)"])
+                combo=choices[client]=ttk.Combobox(row,state="readonly",width=28,values=[tr("Shared tools"),tr("Indexed tools (recommended)")])
                 initial[client]=self.modes[app]
                 combo.current(int(self.modes[app]))
                 combo.pack(side="left")
             else:
-                ttk.Label(row,text="공통 도구 (권장)").pack(side="left")
-        ttk.Label(box,text="노출 방식은 저장 후 다음 MCP 연결부터 적용됩니다. 개별 검색은 도구별 승인을 확인하세요.",
+                ttk.Label(row,text=tr("Shared tools (recommended)")).pack(side="left")
+        ttk.Label(box,text=tr("Exposure changes apply from the next MCP connection. For Indexed tools, review per-tool approvals."),
                   style="Muted.TLabel",wraplength=self.p(520)).pack(anchor="w",pady=self.p(12))
         def submit():
             changes={c:bool(combo.current()) for c,combo in choices.items() if initial[c]!=bool(combo.current())}
             try:
                 if changes:configure_exposure(changes, expected=initial)
             except Exception:
-                messagebox.showerror("노출 변경 실패","게이트웨이 등록 형식과 변경 여부를 확인하세요.",parent=win)
+                messagebox.showerror(tr("Exposure change failed"),tr("Check the gateway entry format and whether it has changed."),parent=win)
                 return
             win.destroy()
             self.refresh()
-        ttk.Button(box,text="다른 클라이언트용 설정",command=self.clients_dialog).pack(side="left")
-        ttk.Button(box,text="로컬 포트",command=self.port_dialog).pack(side="left",padx=6)
-        ttk.Button(box,text="저장",command=submit).pack(side="right")
+        ttk.Button(box,text=tr("Config for other clients"),command=self.clients_dialog).pack(side="left")
+        ttk.Button(box,text=tr("Local ports"),command=self.port_dialog).pack(side="left",padx=6)
+        ttk.Button(box,text=tr("Save"),command=submit).pack(side="right")
         return win
 
     def table_dialog(self,parent,cols,widths,height,numeric):
@@ -1062,7 +1105,8 @@ class Panel:
         table=ttk.Treeview(frame,columns=cols,show="headings",height=height,selectmode="browse")
         for i,(header,width) in enumerate(zip(cols,widths)):
             table.heading(header,text=header,anchor="e" if numeric(i) else "w")
-            table.column(header,width=self.p(width),minwidth=self.p(40),stretch=True,anchor="e" if numeric(i) else "w")
+            needed=self.f(12,True).measure(header)+self.p(18)
+            table.column(header,width=max(needed,self.p(width)),minwidth=max(needed,self.p(40)),stretch=True,anchor="e" if numeric(i) else "w")
         ybar=ttk.Scrollbar(frame,command=table.yview)
         xbar=ttk.Scrollbar(frame,orient="horizontal",command=table.xview)
         table.configure(yscrollcommand=ybar.set,xscrollcommand=xbar.set)
@@ -1076,7 +1120,7 @@ class Panel:
     def usage_dialog(self):
         win=tk.Toplevel(self.root,bg=PAPER)
         win.transient(self.root)
-        win.title("MCP Panel  ·  사용 통계")
+        win.title(tr("MCP Panel  ·  Usage"))
         win.bind("<Escape>",lambda _:win.destroy())
         self.fit(win,980,600)
         center(win,self.root)
@@ -1085,12 +1129,12 @@ class Panel:
         box.pack(fill="both",expand=True,padx=p(20),pady=p(18))
         row=tk.Frame(box,bg=PAPER)
         row.pack(fill="x")
-        title=self.label(row,"게이트웨이 호출",18,INK,True)
+        title=self.label(row,tr("Gateway calls"),18,INK,True)
         title.pack(side="left")
-        period=ttk.Combobox(row,width=11,state="readonly",values=("오늘","최근 7일","최근 30일"))
+        period=ttk.Combobox(row,width=11,state="readonly",values=(tr("Today"),tr("Last 7 days"),tr("Last 30 days")))
         period.current(1)
         period.pack(side="right")
-        client=ttk.Combobox(row,width=16,state="readonly",values=("전체 프로필",*FILES))
+        client=ttk.Combobox(row,width=16,state="readonly",values=(tr("All profiles"),*FILES))
         client.current(0)
         client.pack(side="right",padx=p(8))
         totals=self.label(box,"",13,GREEN,True)
@@ -1099,11 +1143,11 @@ class Panel:
         actions.pack(side="bottom",fill="x",pady=(p(10),0))
         notes=tk.Frame(box,bg=PAPER)
         notes.pack(side="bottom",fill="x")
-        for line in ("로컬 날짜 기준  ·  검색과 승인 거절은 제외  ·  평균 시간은 하위 서버 호출 구간입니다.",
-                     "보기는 필터·페이지 응답 수입니다. 절감량은 원본에서 이어 읽기까지 뺀 JSON 크기 차이로, 음수면 전송량이 늘었습니다."):
-            l=self.label(notes,line,12,MUTED);l.configure(justify="left",wraplength=p(900));l.pack(anchor="w",pady=(p(8),0) if line[0]=="로" else 0)
+        for index,line in enumerate((tr("Local dates  ·  searches and denied approvals excluded  ·  Avg time covers downstream server calls only."),
+                     tr("Views count filtered or paged responses. Savings compare the original JSON size with all pages sent. Negative values mean more data was sent."))):
+            l=self.label(notes,line,12,MUTED);l.configure(justify="left",wraplength=p(900));l.pack(anchor="w",pady=(p(8),0) if index==0 else 0)
         notes.bind("<Configure>",lambda e:[w.configure(wraplength=max(p(200),e.width-p(4))) for w in notes.winfo_children()])
-        cols=("프로필","서버","시도","성공","도구 오류","결과 불명","평균 ms","원본 KiB","보기","절감 KiB","검색","상세")
+        cols=(tr("Profile"),tr("Server"),tr("Attempts"),tr("Success"),tr("Tool errors"),tr("Unknown result"),tr("Avg ms"),tr("Raw KiB"),tr("View"),tr("Saved KiB"),tr("Search"),tr("Detail"))
         table=self.table_dialog(box,cols,(100,132,54,54,74,74,70,76,48,80,48,48),15,lambda i:i>=2)
         def render(*_):
             table.delete(*table.get_children())
@@ -1117,24 +1161,26 @@ class Panel:
                     missing.append(app)
                     continue
                 for name,data in stats.items():
+                    if name == "(전체)":
+                        name = tr("(All)")
                     n,e,u=data["calls"],data["errors"],data["uncertain"]
                     rows.append((app,name,n,n-e-u,e,u,data["average_ms"],f'{data["bytes"]/1024:,.1f}',
                                  data["views"],f'{data["saved"]/1024:,.2f}',data["searches"],data["details"]))
             for entry in sorted(rows,key=lambda r:-r[2]):
                 table.insert("","end",values=entry)
             counts=[sum(r[i] for r in rows) for i in range(2,6)]
-            note="시도 {:,}건     성공 {:,}건     도구 오류 {:,}건     결과 불명 {:,}건".format(*counts)
-            if missing:note+="    집계 불가  "+", ".join(missing)
-            totals.configure(text=note if rows or missing else "선택한 기간에 기록된 호출이 없습니다.")
+            note=tr("Attempts {:,}     Success {:,}     Tool errors {:,}     Unknown result {:,}").format(*counts)
+            if missing:note+=tr("    Unavailable  ")+", ".join(missing)
+            totals.configure(text=note if rows or missing else tr("No calls recorded in the selected period."))
         for item in (period,client):item.bind("<<ComboboxSelected>>",render)
-        self.button(actions,"바로 노출 추천",lambda:self.recommendation_dialog(client.get()),GREEN,"white").pack(side="left")
-        self.button(actions,"새로 고침",render,SOFT,INK).pack(side="right")
+        self.button(actions,tr("Pin suggestions"),lambda:self.recommendation_dialog(client.get()),GREEN,"white").pack(side="left")
+        self.button(actions,tr("Refresh"),render,SOFT,INK).pack(side="right")
         render()
         return win
 
-    def recommendation_dialog(self, selected="전체 프로필"):
+    def recommendation_dialog(self, selected=tr("All profiles")):
         win=tk.Toplevel(self.root,bg=PAPER)
-        win.title("MCP Panel  ·  바로 노출 추천")
+        win.title(tr("MCP Panel  ·  Pin suggestions"))
         win.transient(self.root)
         win.bind("<Escape>",lambda _:win.destroy())
         self.fit(win,940,620)
@@ -1144,11 +1190,11 @@ class Panel:
         box.pack(fill="both",expand=True,padx=p(20),pady=p(18))
         top=tk.Frame(box,bg=PAPER)
         top.pack(fill="x")
-        self.label(top,"바로 노출 추천",18,INK,True).pack(side="left")
-        period=ttk.Combobox(top,width=10,state="readonly",values=("최근 7일","최근 30일"))
+        self.label(top,tr("Pin suggestions"),18,INK,True).pack(side="left")
+        period=ttk.Combobox(top,width=10,state="readonly",values=(tr("Last 7 days"),tr("Last 30 days")))
         period.current(1)
         period.pack(side="right")
-        client=ttk.Combobox(top,width=15,state="readonly",values=("전체 프로필",*FILES))
+        client=ttk.Combobox(top,width=15,state="readonly",values=(tr("All profiles"),*FILES))
         client.set(selected)
         client.pack(side="right",padx=p(8))
         summary=self.label(box,"",13,GREEN,True)
@@ -1157,16 +1203,16 @@ class Panel:
         actions.pack(side="bottom",fill="x",pady=(p(12),0))
         notes=tk.Frame(box,bg=PAPER)
         notes.pack(side="bottom",fill="x")
-        self.label(notes,"추천 기준    2일 이상 사용  ·  성공 5회 이상  ·  탐색 후 성공 3회 이상  ·  선언 1 KiB 이하  ·  최신 목록",
+        self.label(notes,tr("Criteria    used on 2+ days  ·  5+ successes  ·  3+ successes after search  ·  declaration ≤ 1 KiB  ·  current list"),
                    12,INK,True).pack(anchor="w",pady=(p(12),p(4)))
-        for line in ("탐색 후는 같은 연결에서 검색·상세 조회 후 2분 안에 다음 요청으로 해당 도구를 실행해 성공한 횟수입니다.",
-                     "추가 크기는 선언의 o200k_base 추정 토큰입니다. 미측정 항목은 바이트로 표시합니다. 모델 과금은 다를 수 있습니다."):
+        for line in (tr("After search counts successful runs of the tool in the next request within 2 minutes of a search or detail lookup on the same connection."),
+                     tr("Added size is the declaration's estimated o200k_base tokens. Unmeasured items show bytes. Model billing may differ.")):
             self.label(notes,line,12,MUTED).pack(anchor="w")
         for w in notes.winfo_children():w.configure(justify="left")
         notes.bind("<Configure>",lambda e:[w.configure(wraplength=max(p(200),e.width-p(4))) for w in notes.winfo_children()])
-        cols=("프로필","서버","읽기 도구","성공","일수","탐색 후","바로 호출","추가 크기","판정")
+        cols=(tr("Profile"),tr("Server"),tr("Read tool"),tr("Success"),tr("Days"),tr("After search"),tr("Direct calls"),tr("Added size"),tr("Verdict"))
         table=self.table_dialog(box,cols,(105,110,164,53,50,67,80,96,112),13,lambda i:3<=i<=7)
-        table.tag_configure("추천",foreground=GREEN,background="#E5F6F1")
+        table.tag_configure("Suggested",foreground=GREEN,background="#E5F6F1")
         note=self.label(actions,"",12,MUTED)
         note.pack(side="left")
         records={}
@@ -1175,8 +1221,8 @@ class Panel:
             return records.get(keys[0]) if keys else None
         def selection(*_):
             entry=chosen()
-            active=bool(entry and (entry[1].pinned or entry[1].status=="추천"))
-            action.configure(text="바로 노출 해제" if entry and entry[1].pinned else "바로 노출 적용",
+            active=bool(entry and (entry[1].pinned or entry[1].status=="Suggested"))
+            action.configure(text=tr("Unpin") if entry and entry[1].pinned else tr("Pin"),
                              state="normal" if active else "disabled")
             if entry:
                 app,row=entry
@@ -1199,49 +1245,47 @@ class Panel:
                     continue
                 for row in rows:
                     records[str(len(records))]=(app,row)
-            for key,(app,row) in sorted(records.items(),key=lambda x:(x[1][1].status!="추천",
+            for key,(app,row) in sorted(records.items(),key=lambda x:(x[1][1].status!="Suggested",
                         not x[1][1].pinned,-x[1][1].discovered,-x[1][1].calls,x[1][1].size)):
-                size=f"{row.tokens:,} 토큰" if row.tokens else f"{row.size:,} B"
+                size=tr("{0:,} tokens").format(row.tokens) if row.tokens else f"{row.size:,} B"
                 table.insert("","end",iid=key,tags=(row.status,),values=(app,row.server,row.name,row.calls,
-                             row.days,row.discovered,row.direct,size,row.status))
-            count=sum(row.status=="추천" for _,row in records.values())
-            text=f"추천 {count}개    ·    검토 대상 {len(records)}개"
-            if missing:text+="    확인 불가  "+", ".join(missing)
-            elif not records:text+="    관리에서 허용된 도구 목록을 갱신하세요."
-            elif not count:text+="    지금은 추가로 추천할 도구가 없습니다."
+                             row.days,row.discovered,row.direct,size,tr(row.status)))
+            count=sum(row.status=="Suggested" for _,row in records.values())
+            text=tr("{0} suggested    ·    {1} reviewed").format(count, len(records))
+            if missing:text+=tr("    Unknown  ")+", ".join(missing)
+            elif not records:text+=tr("    Refresh the allowed tool lists in Manage.")
+            elif not count:text+=tr("    No more tools to suggest right now.")
             summary.configure(text=text)
-            note.configure(text="공통 도구 프로필만 추천합니다. 개별 검색에는 고정이 필요 없습니다.")
+            note.configure(text=tr("Suggestions apply to Shared tools only. Indexed tools need no pins."))
             selection()
         def change():
             entry=chosen()
             if not entry:return
             app,row=entry
-            verb="해제" if row.pinned else "적용"
-            if not messagebox.askyesno("바로 노출 "+verb,
-                    f"{app}에서 {row.server}__{row.name} 바로 노출을 {verb}할까요?\n"
-                    "이 프로필을 공유하는 클라이언트에도 적용됩니다. 개별 승인 설정은 유지됩니다.",parent=win):
+            verb=tr("Remove") if row.pinned else tr("Apply")
+            if not messagebox.askyesno(tr("Pin · ")+verb,
+                    tr("{3} pin for {1}__{2} in {0}?\nAlso applies to clients sharing this profile. Per-call approval settings are kept.").format(app, row.server, row.name, verb),parent=win):
                 return
             try:apply_recommendation(CLIENT_BY_APP[app],row,(7,30)[period.current()])
             except Exception:
-                messagebox.showerror("변경 실패","프로필, 도구 목록 또는 추천 조건이 바뀌었습니다. 다시 확인하세요.",parent=win)
+                messagebox.showerror(tr("Change failed"),tr("The profile, tool list or suggestion criteria changed. Check again."),parent=win)
                 render()
                 return
             self.refresh()
             render()
-            note.configure(text=f"{app}  ·  {verb} 완료. MCP를 다시 연결하면 반영됩니다.")
-        action=self.button(actions,"바로 노출 적용",change,GREEN,"white")
+            note.configure(text=tr("{0}  ·  {1} done. Reconnect MCP to apply.").format(app, verb))
+        action=self.button(actions,tr("Pin"),change,GREEN,"white")
         action.pack(side="right")
-        self.button(actions,"새로 고침",render,SOFT,INK).pack(side="right",padx=p(8))
+        self.button(actions,tr("Refresh"),render,SOFT,INK).pack(side="right",padx=p(8))
         table.bind("<<TreeviewSelect>>",selection)
         for widget in (client,period):widget.bind("<<ComboboxSelected>>",render)
         render()
         return win
 
     def import_dialog(self):
-        win,box=self.dialog("설정 가져오기",padding=16)
-        ttk.Label(box,text="MCP 설정 가져오기",style="Title.TLabel").pack(anchor="w")
-        ttk.Label(box,text="공개 문서의 JSON 또는 TOML 예시를 붙여 넣거나 파일을 여세요. mcpServers, servers, mcp_servers, mcp 형식을 지원합니다.\n"
-                  "인수와 경로를 확인하고, 실제 키 대신 환경 변수 참조를 사용하세요.",
+        win,box=self.dialog(tr("Import settings"),padding=16)
+        ttk.Label(box,text=tr("Import MCP settings"),style="Title.TLabel").pack(anchor="w")
+        ttk.Label(box,text=tr("Paste a JSON or TOML sample from public docs, or open a file. Supports mcpServers, servers, mcp_servers and mcp formats.\nCheck arguments and paths, and use env var references instead of real keys."),
                   style="Muted.TLabel",wraplength=self.p(600)).pack(anchor="w",pady=(self.p(4),self.p(8)))
         area=tk.Text(box,width=68,height=12,wrap="none",font=self.f(13),relief="flat",
                      highlightthickness=1,highlightbackground=FIELD_BORDER,highlightcolor=GREEN,padx=self.p(8),pady=self.p(6))
@@ -1249,8 +1293,8 @@ class Panel:
         def preview(file=False):
             try:
                 if file:
-                    filename=filedialog.askopenfilename(parent=win,title="MCP 설정 열기",
-                                                       filetypes=[("MCP 설정","*.json *.toml")])
+                    filename=filedialog.askopenfilename(parent=win,title=tr("Open MCP settings"),
+                                                       filetypes=[(tr("MCP settings"),"*.json *.toml")])
                     if not filename:return
                     data=import_candidates(Path(filename))
                 else:
@@ -1258,21 +1302,21 @@ class Panel:
                     data=import_text(text,toml=not text.startswith("{"))
                 if not data[0]:raise ValueError()
             except Exception:
-                messagebox.showerror("가져오기","호환되는 항목이 없습니다. 형식과 지원되지 않는 옵션을 확인하세요.\n직접 입력한 환경 변수 값·헤더, 대화형 입력 및 URL 쿼리는 가져오지 않습니다.",parent=win)
+                messagebox.showerror(tr("Import"),tr("No compatible entries. Check the format and unsupported options.\nInline environment values and headers, interactive inputs and URL queries are not imported."),parent=win)
                 return
             win.destroy()
             self.import_preview(*data)
-        ttk.Button(box,text="파일 열기…",command=lambda:preview(True)).pack(side="left",pady=10)
-        ttk.Button(box,text="붙여 넣은 설정 확인",command=preview).pack(side="right",pady=10)
+        ttk.Button(box,text=tr("Open file…"),command=lambda:preview(True)).pack(side="left",pady=10)
+        ttk.Button(box,text=tr("Check pasted settings"),command=preview).pack(side="right",pady=10)
         area.focus_set()
         return win
 
     def import_preview(self,candidates,skipped):
-        win,box=self.dialog("서버 가져오기")
-        ttk.Label(box,text=f"가져올 수 있는 서버 {len(candidates)}개  ·  제외 {skipped}개",font=self.f(15,True)).pack(anchor="w")
-        ttk.Label(box,text="선택한 항목만 꺼진 상태로 추가합니다. 원본 파일은 유지합니다.\n실행 인수도 복사됩니다. 원본에서 명령과 비밀 값 포함 여부를 먼저 확인하세요.",
+        win,box=self.dialog(tr("Import servers"))
+        ttk.Label(box,text=tr("{0} importable  ·  {1} excluded").format(len(candidates), skipped),font=self.f(15,True)).pack(anchor="w")
+        ttk.Label(box,text=tr("Adds only the selected entries, turned off. The source file is kept.\nRun arguments are copied too. Check the source for commands and secrets first."),
                   style="Muted.TLabel",wraplength=self.p(500)).pack(anchor="w",pady=self.p(10))
-        ttk.Label(box,text="서버",style="Heading.TLabel").pack(anchor="w",pady=(0,self.p(3)))
+        ttk.Label(box,text=tr("Server"),style="Heading.TLabel").pack(anchor="w",pady=(0,self.p(3)))
         select=ttk.Combobox(box,state="readonly",values=sorted(candidates))
         select.pack(fill="x")
         dest=ttk.Label(box,text="",wraplength=self.p(490))
@@ -1283,12 +1327,12 @@ class Panel:
             refs=set(cfg.get("env_vars",[]))|set(cfg.get("env_from",{}).values())|set(cfg.get("env_http_headers",{}).values())
             if cfg.get("bearer_token_env_var"):refs.add(cfg["bearer_token_env_var"])
             msg="  ·  ".join(filter(None,(info["type"],info["dest"],info["options"])))
-            if refs:msg+="\n필요한 환경 변수  ·  "+", ".join(sorted(refs))
+            if refs:msg+=tr("\nRequired env vars  ·  ")+", ".join(sorted(refs))
             dest.configure(text=msg)
         select.bind("<<ComboboxSelected>>",show)
         select.current(0)
         show()
-        ttk.Label(box,text="추가할 에이전트  ·  연결된 에이전트만 선택할 수 있습니다",style="Heading.TLabel").pack(anchor="w",pady=(self.p(4),self.p(3)))
+        ttk.Label(box,text=tr("Add to agents  ·  only connected agents can be selected"),style="Heading.TLabel").pack(anchor="w",pady=(self.p(4),self.p(3)))
         row=ttk.Frame(box)
         row.pack(fill="x")
         choices={}
@@ -1302,27 +1346,27 @@ class Panel:
             try:
                 edit_profiles(name,[k for k,v in choices.items() if v.get()],candidates[name])
             except Exception:
-                messagebox.showerror("저장 실패","대상 선택, 이름 중복과 프로필을 확인하세요.",parent=win)
+                messagebox.showerror(tr("Save failed"),tr("Check the targets, duplicate names and profiles."),parent=win)
                 return
             win.destroy()
             self.search.set("")
             self.switch(0)
             self.refresh()
             self.select(name)
-        ttk.Button(box,text="꺼진 상태로 추가",command=submit).pack(anchor="e",pady=self.p(12))
+        ttk.Button(box,text=tr("Add turned off"),command=submit).pack(anchor="e",pady=self.p(12))
         return win
 
     def clients_dialog(self):
-        win,box=self.dialog("다른 클라이언트")
+        win,box=self.dialog(tr("Other clients"))
         detected=discover_clients()
-        ttk.Label(box,text="다른 클라이언트용 설정",font=self.f(16,True)).pack(anchor="w")
-        ttk.Label(box,text="감지된 사용자 설정  ·  "+(", ".join(detected) or "추가 설정 파일을 찾지 못했습니다."),
+        ttk.Label(box,text=tr("Config for other clients"),font=self.f(16,True)).pack(anchor="w")
+        ttk.Label(box,text=tr("Detected user config  ·  ")+(", ".join(detected) or tr("No additional config files found.")),
                   style="Muted.TLabel",wraplength=self.p(540)).pack(anchor="w",pady=self.p(6))
-        ttk.Label(box,text="대상 형식과 공유할 프로필을 선택하세요. 로그인과 실행 권한도 함께 사용됩니다.",
+        ttk.Label(box,text=tr("Choose a target format and a profile to share. Sign-ins and run permissions are shared too."),
                   wraplength=self.p(540)).pack(anchor="w")
         row=ttk.Frame(box)
         row.pack(fill="x",pady=self.p(10))
-        target=ttk.Combobox(row,state="readonly",values=["일반 MCP",*detected,"VS Code 형식"])
+        target=ttk.Combobox(row,state="readonly",values=[tr("Generic MCP"),*detected,tr("VS Code format")])
         target.current(0)
         target.pack(side="left")
         sources=[app for app,path in PROFILES.items() if path.is_file()]
@@ -1337,56 +1381,56 @@ class Panel:
             try:
                 display.insert("1.0",snippet(target.get(),CLIENT_BY_APP[selected.get()]))
             except Exception:
-                display.insert("1.0","사용 가능한 프로필과 게이트웨이 실행 파일을 확인하세요.")
+                display.insert("1.0",tr("Check the available profiles and the gateway executable."))
             display.configure(state="disabled")
         for item in (target,selected):
             item.bind("<<ComboboxSelected>>",render)
-        ttk.Label(box,text="기존 파일은 유지하고 필요한 서버 항목만 병합하세요. 자동으로 수정하지 않습니다.",
+        ttk.Label(box,text=tr("Keep your existing file and merge in only the needed server entries. Nothing is changed automatically."),
                   style="Muted.TLabel",wraplength=self.p(540)).pack(anchor="w",pady=self.p(8))
         def open_import():
             win.destroy()
             self.import_dialog()
-        ttk.Button(box,text="JSON · TOML에서 서버 가져오기",command=open_import).pack(anchor="w")
+        ttk.Button(box,text=tr("Import servers from JSON · TOML"),command=open_import).pack(anchor="w")
         render()
         return win
 
     def oauth_dialog(self):
         try:oauth_runtime()
         except Exception:
-            hint=("ZIP 전체를 풀고 실행 파일 옆의 oauth 폴더를 확인하세요." if getattr(sys,"frozen",False)
-                  else "소스 설치에 필요한 Node.js와 OAuth 패키지를 확인하세요.")
-            messagebox.showerror("OAuth 실행 파일 확인",hint,parent=self.root)
+            hint=(tr("Extract the whole ZIP and check the oauth folder next to the executable.") if getattr(sys,"frozen",False)
+                  else tr("Check Node.js and the OAuth packages required for source installs."))
+            messagebox.showerror(tr("Check OAuth executable"),hint,parent=self.root)
             return
-        win,box=self.dialog("OAuth 서버 추가",padding=22)
-        ttk.Label(box,text="OAuth 서버 추가",style="Title.TLabel").pack(anchor="w")
-        ttk.Label(box,text="선택한 에이전트가 한 로그인 계정을 공유합니다.",style="Muted.TLabel").pack(anchor="w",pady=(self.p(2),self.p(4)))
+        win,box=self.dialog(tr("Add OAuth server"),padding=22)
+        ttk.Label(box,text=tr("Add OAuth server"),style="Title.TLabel").pack(anchor="w")
+        ttk.Label(box,text=tr("The selected agents share one sign-in account."),style="Muted.TLabel").pack(anchor="w",pady=(self.p(2),self.p(4)))
         def field(label):
             ttk.Label(box,text=label,style="Heading.TLabel").pack(anchor="w",pady=(self.p(10),self.p(3)))
             entry=ttk.Entry(box,width=52,font=self.f(14))
             entry.pack(fill="x",ipady=self.p(3))
             return entry
-        name=field("이름  ·  영문 소문자, 숫자, - 또는 _")
-        url=field("MCP 주소  ·  HTTPS, 키와 쿼리 문자열 제외")
-        ttk.Label(box,text="전송 방식",style="Heading.TLabel").pack(anchor="w",pady=(self.p(10),self.p(3)))
-        protocol=ttk.Combobox(box,state="readonly",values=("Streamable HTTP","SSE (이전 방식)"))
+        name=field(tr("Name  ·  lowercase letters, digits, - or _"))
+        url=field(tr("MCP URL  ·  HTTPS, no keys or query strings"))
+        ttk.Label(box,text=tr("Transport"),style="Heading.TLabel").pack(anchor="w",pady=(self.p(10),self.p(3)))
+        protocol=ttk.Combobox(box,state="readonly",values=("Streamable HTTP",tr("SSE (legacy)")))
         protocol.current(0)
         protocol.pack(anchor="w")
-        group=ttk.LabelFrame(box,text="  사용할 에이전트  ",padding=self.p(8))
+        group=ttk.LabelFrame(box,text=tr("  Agents  "),padding=self.p(8))
         group.pack(fill="x",pady=self.p(14))
         choices={}
         for app,client in zip(FILES,CLIENTS):
             ready=app in self.modes
             choices[client]=tk.BooleanVar(value=ready)
-            ttk.Checkbutton(group,text=app if ready else app+" (미연결)",variable=choices[client],
+            ttk.Checkbutton(group,text=app if ready else app+tr(" (not connected)"),variable=choices[client],
                             state="normal" if ready else "disabled").pack(side="left",padx=(0,self.p(10)))
-        ttk.Label(box,text="저장 후 서버를 선택하고 ‘관리 → 연결 및 갱신’에서 로그인하세요.",style="Muted.TLabel").pack(anchor="w")
+        ttk.Label(box,text=tr("After saving, select the server and sign in via ‘Manage → Connect & refresh’."),style="Muted.TLabel").pack(anchor="w")
         def submit():
             key=name.get().strip()
             try:
                 add_oauth(key,url.get().strip(),[c for c,v in choices.items() if v.get()],
                           transport=("http-only","sse-only")[protocol.current()])
             except Exception:
-                messagebox.showerror("등록 실패","이름 중복, HTTPS 주소, 선택한 프로필을 확인하세요.",parent=win)
+                messagebox.showerror(tr("Add failed"),tr("Check for duplicate names, the HTTPS URL and the selected profiles."),parent=win)
                 return
             win.destroy()
             self.search.set("")
@@ -1394,8 +1438,8 @@ class Panel:
             self.refresh()
             self.select(key)
         buttons=ttk.Frame(box);buttons.pack(fill="x",pady=(self.p(14),0))
-        ttk.Button(buttons,text="프로필에 추가",command=submit).pack(side="right")
-        ttk.Button(buttons,text="취소",command=win.destroy).pack(side="right",padx=self.p(6))
+        ttk.Button(buttons,text=tr("Add to profiles"),command=submit).pack(side="right")
+        ttk.Button(buttons,text=tr("Cancel"),command=win.destroy).pack(side="right",padx=self.p(6))
         name.focus_set()
         return win
 
@@ -1411,7 +1455,7 @@ class Panel:
         body=tk.Frame(window,bg=PAPER)
         body.pack(fill="both",expand=True,padx=self.p(20),pady=self.p(18))
         self.label(body,name,19,INK,True).pack(anchor="w")
-        self.label(body,app+" 프로필  ·  도구 목록 갱신, 켜고 끄기, 편집과 다른 에이전트로 복사",12,MUTED).pack(anchor="w")
+        self.label(body,app+tr(" profile  ·  refresh tool lists, turn on/off, edit and copy to other agents"),12,MUTED).pack(anchor="w")
         state=self.label(body,"",12,MUTED)
         state.pack(anchor="w",pady=self.p(6))
         actions=tk.Frame(body,bg=PAPER)
@@ -1422,11 +1466,11 @@ class Panel:
         view=tk.Listbox(tools,relief="flat",font=self.f(13),fg=INK,selectbackground=GREEN)
         scroll=ttk.Scrollbar(tools,command=view.yview)
         history=tk.Listbox(book,relief="flat",font=self.f(13),fg=INK)
-        book.add(tools,text="  도구 목록  ")
-        book.add(history,text="  최근 상태  ")
+        book.add(tools,text=tr("  Tool list  "))
+        book.add(history,text=tr("  Recent status  "))
         oauth=ttk.Frame(book,padding=self.p(14))
         if "MCP_REMOTE_CONFIG_DIR" in load_profile(path)[name].get("env",{}):
-            book.add(oauth,text="  공유 OAuth  ")
+            book.add(oauth,text=tr("  Shared OAuth  "))
         view.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right",fill="y")
         view.pack(fill="both",expand=True)
@@ -1435,15 +1479,15 @@ class Panel:
             server=Server(path,name,cfg)
             cached=server.cached or {}
             enabled=cfg.get("enabled",True)
-            toggle.configure(text="끄기" if enabled else "켜기")
+            toggle.configure(text=tr("Turn off") if enabled else tr("Turn on"))
             check.configure(state="normal" if enabled else "disabled")
-            when=datetime.datetime.fromtimestamp(server.stamp/1e9).strftime("%m/%d %H:%M") if server.stamp else "미갱신"
-            state.configure(text=note or f"{app}  ·  {'사용 중' if enabled else '꺼짐'}  ·  저장된 도구 {len(cached)}개  ·  {when}")
+            when=datetime.datetime.fromtimestamp(server.stamp/1e9).strftime("%m/%d %H:%M") if server.stamp else tr("Not refreshed")
+            state.configure(text=note or tr("{0}  ·  {1}  ·  {2} saved tools  ·  {3}").format(app, tr("Enabled") if enabled else tr("Off"), len(cached), when))
             if "MCP_REMOTE_CONFIG_DIR" in cfg.get("env",{}):render_login()
             view.delete(0,"end")
             for tool in sorted(cached):view.insert("end",tool)
             history.delete(0,"end")
-            for event in history_text(path,name,cfg) or ["아직 기록이 없습니다."]:
+            for event in history_text(path,name,cfg) or [tr("No records yet.")]:
                 history.insert("end",event)
             self.refresh()
         def flip():
@@ -1456,11 +1500,11 @@ class Panel:
             try:
                 edit_profiles(name,[CLIENT_BY_APP[app]],cfg,expected=configs[name])
             except Exception:
-                messagebox.showerror("저장 실패","설정이 바뀌었습니다. 다시 확인하세요.",parent=window)
+                messagebox.showerror(tr("Save failed"),tr("Settings have changed. Check again."),parent=window)
                 return
-            update("다음 요청부터 적용됩니다. 목록 표시에는 재연결이 필요할 수 있습니다.")
+            update(tr("Applies from the next request. The tool list may need a reconnect to update."))
         def refresh_tools():
-            state.configure(text="서버 연결 중…  OAuth는 브라우저 승인이 필요할 수 있습니다.")
+            state.configure(text=tr("Connecting…  OAuth may require browser approval."))
             if str(oauth) in book.tabs():book.tab(oauth,state="disabled")
             check.configure(state="disabled")
             toggle.configure(state="disabled")
@@ -1484,19 +1528,19 @@ class Panel:
                 edit.configure(state="normal")
                 clone.configure(state="normal")
                 if str(oauth) in book.tabs():book.tab(oauth,state="normal")
-                update("도구 목록 갱신 완료" if results.get() else "갱신 실패  ·  앱 실행 상태와 로그인을 확인하세요.")
+                update(tr("Tool list refreshed") if results.get() else tr("Refresh failed  ·  check that the app is running and signed in."))
             threading.Thread(target=worker,daemon=True).start()
             poll()
-        check=self.button(actions,"연결 및 갱신",refresh_tools,GREEN,"white")
+        check=self.button(actions,tr("Connect & refresh"),refresh_tools,GREEN,"white")
         check.pack(side="left")
-        toggle=self.button(actions,"끄기",flip,SOFT,INK)
-        self.button(actions,"프로필 위치",lambda:self.reveal(app,path),"white",INK).pack(side="right")
+        toggle=self.button(actions,tr("Turn off"),flip,SOFT,INK)
+        self.button(actions,tr("Profile location"),lambda:self.reveal(app,path),"white",INK).pack(side="right")
         def open_editor(copy_to):
             window.destroy()
             Editor(self,CLIENT_BY_APP[app],name,copy_to)
-        edit=self.button(actions,"편집",lambda:open_editor(False),SOFT,INK)
+        edit=self.button(actions,tr("Edit"),lambda:open_editor(False),SOFT,INK)
         edit.pack(side="left",padx=self.p(8))
-        clone=self.button(actions,"다른 에이전트에 복사",lambda:open_editor(True),SOFT,INK)
+        clone=self.button(actions,tr("Copy to other agents"),lambda:open_editor(True),SOFT,INK)
         clone.pack(side="left")
         toggle.pack(side="left",padx=self.p(8))
         def render_login():
@@ -1507,20 +1551,20 @@ class Panel:
                 folder,group=shared_login(name,CLIENT_BY_APP[app])
                 saved=login_saved(folder)
             except Exception:
-                explain("공유 설정을 확인할 수 없습니다. OAuth 어댑터와 프로필을 확인하세요.")
+                explain(tr("Can't check shared settings. Check the OAuth adapter and profiles."))
                 return
             labels=", ".join(a for a,k in CLIENT_BY_APP.items() if k in group)
-            explain("계정 공유 프로필    "+labels)
-            explain("로컬 로그인 파일 있음  ·  만료와 승인 상태는 연결 시 확인합니다." if saved else "저장된 로그인 파일을 찾지 못했습니다.")
-            explain("다시 로그인하면 새 계정의 도구 목록을 확인한 뒤 공유 프로필을 함께 전환합니다. 꺼진 서버는 그대로 유지합니다.")
-            explain("모두 끄기는 다음 요청부터 적용됩니다. 기존 로그인 파일과 제공자 승인은 유지합니다.")
+            explain(tr("Shared-account profiles    ")+labels)
+            explain(tr("Local sign-in file found  ·  expiry and approval are checked on connect.") if saved else tr("No saved sign-in file found."))
+            explain(tr("Signing in again checks the new account's tool list, then switches the shared profiles together. Servers that are off stay off."))
+            explain(tr("Turn off all applies from the next request. Existing sign-in files and provider approvals are kept."))
             def change_login(reconnect):
-                title="공유 계정 다시 로그인" if reconnect else "공유 서버 모두 끄기"
-                prompt="브라우저 승인 후 함께 전환할까요?" if reconnect else "모든 공유 프로필에서 이 서버를 끌까요?"
+                title=tr("Sign in again to shared account") if reconnect else tr("Turn off all shared servers")
+                prompt=tr("Switch them together after browser approval?") if reconnect else tr("Turn off this server in all shared profiles?")
                 if not messagebox.askyesno(title,f"{name}  ·  {labels}\n{prompt}",parent=window):return
                 for button in (check,edit,toggle,clone,login,disable):button.configure(state="disabled")
                 window.protocol("WM_DELETE_WINDOW",lambda:window.bell())
-                state.configure(text="처리 중…  로그인하는 경우 브라우저에서 승인을 완료하세요.")
+                state.configure(text=tr("Working…  If signing in, finish approval in the browser."))
                 results=queue.Queue()
                 def worker():
                     try:update_login(name,group,reconnect=reconnect)
@@ -1532,13 +1576,13 @@ class Panel:
                         return
                     window.protocol("WM_DELETE_WINDOW",window.destroy)
                     for button in (edit,toggle,clone):button.configure(state="normal")
-                    try:update("공유 설정 변경 완료" if results.get() else "변경 실패  ·  승인과 프로필 변경 여부를 확인하세요.")
+                    try:update(tr("Shared settings updated") if results.get() else tr("Change failed  ·  check the approval and any profile changes."))
                     except Exception:window.destroy()
                 threading.Thread(target=worker,daemon=True).start()
                 done()
-            login=ttk.Button(oauth,text="다시 로그인",command=lambda:change_login(True))
+            login=ttk.Button(oauth,text=tr("Sign in again"),command=lambda:change_login(True))
             login.pack(anchor="w",pady=self.p(6))
-            disable=ttk.Button(oauth,text="모두 끄기",command=lambda:change_login(False))
+            disable=ttk.Button(oauth,text=tr("Turn off all"),command=lambda:change_login(False))
             disable.pack(anchor="w")
         update()
         return window
@@ -1553,6 +1597,8 @@ if __name__=="__main__":
     except Exception:pass
     main=tk.Tk()
     if "--self-test" in sys.argv:
+        if "--expect-language" in sys.argv and i18n.LANGUAGE != sys.argv[sys.argv.index("--expect-language")+1]:
+            sys.exit(1)
         if getattr(sys,"frozen",False):oauth_runtime()
         main.withdraw()
     app=Panel(main)

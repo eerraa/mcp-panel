@@ -13,6 +13,7 @@ sys.path[:0] = [str(ROOT), str(ROOT/"tests")]
 from test_auth import Auth
 from gateway import save
 from package_windows import FILES, VERSION, NODE_SHA, LICENSE_SHA, digest
+from release_files import RESOURCES
 import manage
 
 
@@ -31,8 +32,7 @@ def verify(archive):
                        "oauth/package.json", "oauth/package-lock.json"}
                        or n.startswith("oauth/node_modules/") for n in names)
             assert all(not Path(n).is_absolute() and ".." not in Path(n).parts for n in names)
-            for name in ("LICENSE", "NOTICE", "README.md", "panel-example.png", "profile.example.json",
-                         "oauth/package.json", "oauth/package-lock.json"):
+            for name in (*RESOURCES, "oauth/package.json", "oauth/package-lock.json"):
                 assert z.read(name) == (ROOT/name).read_bytes()
             z.extractall(base)
         assert digest(base/"oauth/node.exe") == NODE_SHA
@@ -52,6 +52,11 @@ def verify(archive):
 
         panel = base/"MCP Panel.exe"
         run(panel,"--self-test")
+        preference = home/".agents/mcp-panel/language.txt"
+        preference.parent.mkdir(parents=True, exist_ok=True)
+        for language in ("en", "ko"):
+            preference.write_text(language, encoding="ascii")
+            run(panel,"--self-test","--expect-language",language)
         with patch.object(sys,"frozen",True,create=True), patch.object(sys,"executable",str(panel)), \
                 patch.object(manage,"HOME",home),patch.object(manage,"DATA",home/"data"):
             cfg = manage.oauth("https://example.org/mcp","fixture")

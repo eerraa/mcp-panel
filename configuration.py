@@ -2,6 +2,12 @@
 import re
 from copy import deepcopy
 from urllib.parse import urlsplit
+from i18n import tr
+
+
+class ValidationError(ValueError):
+    """A fixed, localized message safe to display without exposing input."""
+
 
 VARIABLE = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
 HEADER = re.compile(r"[A-Za-z0-9_!#$%&'*+.^\x60|~-]+")
@@ -10,37 +16,37 @@ RESERVED_HEADERS = {"host", "content-length", "transfer-encoding", "connection",
 STDIO = ("env", "env_vars", "env_from", "args", "cwd")
 HTTP = ("env_http_headers", "bearer_token_env_var")
 POLICIES = ("enabled_tools","disabled_tools","confirm_tools","read_tools","pinned_tools")
-TABS = ("기본 설정", "환경 변수", "실행 옵션", "도구 및 권한")
+TABS = (tr("General"), tr("Environment variables"), tr("Run options"), tr("Tools & permissions"))
 
 
 def check_transport(cfg):
     local = "command" in cfg
     if local == ("url" in cfg) or any(k in cfg for k in (HTTP if local else STDIO)):
-        raise ValueError("연결 방식과 맞지 않는 항목이 있습니다.")
+        raise ValidationError(tr("Some items don't match the connection type."))
     if local:
         if not cfg["command"].strip() or any("\0" in x for x in
                 (cfg["command"], cfg.get("cwd",""), *cfg.get("args",()), *cfg.get("env",{}).values())):
-            raise ValueError("실행 파일과 인수, 경로를 확인하세요.")
+            raise ValidationError(tr("Check the executable, arguments and paths."))
         names = [*cfg.get("env",{}), *cfg.get("env_vars",()), *cfg.get("env_from",{})]
         refs = [*cfg.get("env_vars",()), *cfg.get("env_from",{}).values()]
         if (any(not k or "=" in k or "\0" in k for k in names)
                 or any(not VARIABLE.fullmatch(k) for k in refs)
                 or len(names) != len({k.casefold() for k in names})):
-            raise ValueError("환경 변수 이름이나 중복 여부를 확인하세요.")
+            raise ValidationError(tr("Check env var names and duplicates."))
     else:
         address = urlsplit(cfg["url"])
         if (not address.hostname or address.username is not None or address.port == 0 or address.fragment
                 or any(c.isspace() for c in cfg["url"]) or address.scheme not in ("https","http")
                 or (address.scheme=="http" and address.hostname not in ("localhost","127.0.0.1","::1"))):
-            raise ValueError("HTTPS 또는 로컬 HTTP 주소를 입력하세요.")
+            raise ValidationError(tr("Enter an HTTPS or local HTTP URL."))
         mapping = cfg.get("env_http_headers",{})
         names = {k.lower() for k in mapping}
         if (len(names)!=len(mapping) or names & RESERVED_HEADERS or any(not HEADER.fullmatch(k) for k in mapping)
                 or any(not VARIABLE.fullmatch(v) for v in mapping.values())):
-            raise ValueError("헤더 이름과 값을 제공할 환경 변수 이름을 확인하세요.")
+            raise ValidationError(tr("Check header names and the env vars that supply their values."))
         if "bearer_token_env_var" in cfg and ("authorization" in names or
                 not VARIABLE.fullmatch(cfg["bearer_token_env_var"])):
-            raise ValueError("Bearer 토큰용 환경 변수와 Authorization 헤더를 확인하세요.")
+            raise ValidationError(tr("Check the Bearer token env var and the Authorization header."))
 
 
 def reference(value):
@@ -49,7 +55,7 @@ def reference(value):
         match = re.fullmatch(r"(?:\$\{(?:env:)?([A-Za-z_]\w*)\}|\{env:([A-Za-z_]\w*)\})", value)
         if match:
             return match[1] or match[2]
-    raise ValueError("환경 변수 참조가 필요합니다.")
+    raise ValidationError(tr("Env var reference required."))
 
 
 def imported(entry):

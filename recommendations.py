@@ -77,16 +77,16 @@ class Candidate:
 
 def assess(pinned, stale, size, calls, days, discovered):
     if pinned:
-        return "바로 노출 중"
+        return "Pinned"
     if stale:
-        return "목록 갱신 필요"
+        return "Needs list refresh"
     if size>1024:
-        return "큰 선언"
+        return "Large declaration"
     if calls<5 or days<2:
-        return "표본 부족"
+        return "Too few samples"
     if discovered<3:
-        return "검색 빈도 낮음"
-    return "추천"
+        return "Rarely searched"
+    return "Suggested"
 
 
 def cost_path(profile):
@@ -116,4 +116,4 @@ def candidates(gateway, days=30):
             pinned = name in server.cfg.get("pinned_tools",[])
             status = assess(pinned, server.stale, size, calls, active, discovered)
             rows.append(Candidate(server.name,name,key,size,estimates.get(key.hex()),calls,active,discovered,direct,pinned,status))
-    return sorted(rows,key=lambda r:(r.status!="추천",not r.pinned,-r.discovered,-r.calls,r.size,r.server,r.name))
+    return sorted(rows,key=lambda r:(r.status!="Suggested",not r.pinned,-r.discovered,-r.calls,r.size,r.server,r.name))

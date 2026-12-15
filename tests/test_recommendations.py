@@ -1,3 +1,4 @@
+from i18n import tr
 from datetime import date,timedelta
 import json
 import os
@@ -64,7 +65,7 @@ class Recommendations(unittest.TestCase):
         self.assertFalse(self.counter.exists())
         self.lookup()
         self.assertEqual(self.row().calls,0)
-        self.assertEqual(self.row().status,"표본 부족")
+        self.assertEqual(self.row().status,"Too few samples")
         self.assertEqual(operations.summary(self.path)["app"]["calls"],1)
 
     def test_success_discovery_and_no_raw_activity(self):
@@ -78,7 +79,7 @@ class Recommendations(unittest.TestCase):
         self.call(arguments={"action":"view"},page_size=256)
         self.tool("call_tool",server="app",name="write")
         self.assertEqual((self.row().calls,self.row().discovered,self.row().days),(3,2,1))
-        self.assertEqual(self.row().status,"표본 부족")
+        self.assertEqual(self.row().status,"Too few samples")
         db=operations.database(self.path)
         self.assertNotIn(b"private-example",db.read_bytes())
         self.assertNotIn(b"mcp__app__read",db.read_bytes())
@@ -105,7 +106,7 @@ class Recommendations(unittest.TestCase):
     def test_apply_reload_and_revert(self):
         self.populate()
         row=self.row()
-        self.assertEqual(row.status,"추천")
+        self.assertEqual(row.status,"Suggested")
         self.assertEqual((row.days,row.discovered,row.calls),(2,5,5))
         initial=self.g.dispatch("tools/list",{})
         save(manage.profile("claude"),{"mcpServers":{"app":self.cfg}})
@@ -132,7 +133,7 @@ class Recommendations(unittest.TestCase):
         path=self.g.servers["app"].path
         os.utime(path,(time.time()-8*86400,)*2)
         self.g.reload()
-        self.assertEqual(self.row().status,"목록 갱신 필요")
+        self.assertEqual(self.row().status,"Needs list refresh")
         with self.assertRaises(Failure):
             manage.apply_recommendation("pi",row,30)
         catalog=json.loads(path.read_bytes())
@@ -149,9 +150,9 @@ class Recommendations(unittest.TestCase):
         self.assertNotIn("pinned_tools",load_profile(self.path)["app"])
 
     def test_large_tool_no_search_and_age_window(self):
-        self.assertEqual(rec.assess(False,False,1025,50,10,10),"큰 선언")
-        self.assertEqual(rec.assess(False,False,500,20,10,2),"검색 빈도 낮음")
-        self.assertEqual(rec.assess(False,False,500,5,1,4),"표본 부족")
+        self.assertEqual(rec.assess(False,False,1025,50,10,10),"Large declaration")
+        self.assertEqual(rec.assess(False,False,500,20,10,2),"Rarely searched")
+        self.assertEqual(rec.assess(False,False,500,5,1,4),"Too few samples")
         self.lookup()
         with patch.object(operations,"date",wraps=date) as clock:
             clock.today.return_value=date.today()-timedelta(days=8)
@@ -206,7 +207,7 @@ class Recommendations(unittest.TestCase):
                 yield child
                 yield from widgets(child)
         table=next(w for w in widgets(window) if isinstance(w,ttk.Treeview))
-        button=next(w for w in widgets(window) if isinstance(w,tk.Button) and w.cget("text")=="바로 노출 적용")
+        button=next(w for w in widgets(window) if isinstance(w,tk.Button) and w.cget("text")==tr("Pin"))
         def select():
             table.selection_set(table.get_children()[0])
             root.update()
@@ -219,7 +220,7 @@ class Recommendations(unittest.TestCase):
             button.invoke()
             self.assertEqual(load_profile(self.path)["app"]["pinned_tools"],["read"])
             select()
-            self.assertEqual(button.cget("text"),"바로 노출 해제")
+            self.assertEqual(button.cget("text"),tr("Unpin"))
             button.invoke()
             self.assertEqual(load_profile(self.path)["app"],self.cfg)
             error.assert_not_called()

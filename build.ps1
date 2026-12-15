@@ -18,7 +18,6 @@ try {
             throw "Incorrect version metadata in $exe"
         }
     }
-    Copy-Item -LiteralPath README.md,panel-example.png,NOTICE,LICENSE,profile.example.json -Destination dist
     & $python -B package_windows.py
     if ($LASTEXITCODE -ne 0) {throw "Portable OAuth packaging failed"}
     $run = Start-Process -FilePath "$PSScriptRoot\dist\MCP Panel.exe" -ArgumentList '--self-test' -PassThru -Wait -WindowStyle Hidden
