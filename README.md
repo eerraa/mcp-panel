@@ -4,7 +4,7 @@
 
 MCP Panel is a Windows app for managing MCP servers across several agents. Each agent registers one `mcp-panel` gateway, and the gateway finds and calls the tools of every server you assign to that agent. Claude Code, Codex, Pi and Antigravity are connected from the app. Any other client that can register a stdio MCP server can use the gateway too.
 
-**[Download Windows x64 ZIP (v0.0.2)](https://github.com/eerraa/mcp-panel/releases/download/v0.0.2/mcp-panel-0.0.2-windows-x64.zip)** · [Release notes and SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.2)
+**[Download Windows x64 ZIP (v0.0.3)](https://github.com/eerraa/mcp-panel/releases/download/v0.0.3/mcp-panel-0.0.3-windows-x64.zip)** · [Release notes and SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.3)
 
 ![MCP Panel comparing server assignments and run options across four agents](panel-example.png)
 

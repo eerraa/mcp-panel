@@ -573,11 +573,19 @@ class Gateway:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--profile", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--profile", type=Path)
+    mode.add_argument("--appsandbox", action="store_true",
+                      help="Run the bundled stdio adapter for the local AppSandbox service.")
     parser.add_argument("--client", choices=(*exposure.INDEXED_CLIENTS, "claude", "pi"),
                         help="Use this client's recommended tool exposure. Omit for common tools.")
     parser.add_argument("--refresh", metavar="SERVER")
     args = parser.parse_args()
+    if args.appsandbox:
+        if args.client or args.refresh is not None:
+            parser.error("--client and --refresh require --profile")
+        from appsandbox_mcp import main as run_adapter
+        return run_adapter()
     try:
         gateway = Gateway(args.profile.resolve(), client=None if args.refresh else args.client)
     except Exception:

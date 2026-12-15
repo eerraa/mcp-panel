@@ -52,6 +52,10 @@ def verify(archive):
 
         panel = base/"MCP Panel.exe"
         run(panel,"--self-test")
+        # Exercise the packaged adapter without contacting any local service.
+        adapter = base/"mcp-panel-gateway.exe"
+        reply = json.loads(run(adapter, "--appsandbox", payload=b"invalid\n"))
+        assert reply["error"]["code"] == -32700 and reply["id"] is None
         preference = home/".agents/mcp-panel/language.txt"
         preference.parent.mkdir(parents=True, exist_ok=True)
         for language in ("en", "ko"):
@@ -96,7 +100,7 @@ def verify(archive):
         assert fixture.host.events.count("device")==2
         assert fixture.host.events.count("refresh")>=2
         assert fixture.host.events.count("tools/list")==4
-        print("ZIP passed: checksum, isolated GUI, 4 registrations, offline discovery, shared OAuth, refresh, reauthorization")
+        print("ZIP passed: checksum, isolated GUI, AppSandbox adapter, 4 registrations, offline discovery, shared OAuth, refresh, reauthorization")
     finally:
         fixture.doCleanups()
 

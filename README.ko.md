@@ -4,7 +4,7 @@
 
 MCP Panel은 여러 에이전트의 MCP 서버를 한 화면에서 관리하는 Windows 앱입니다. 에이전트마다 `mcp-panel` 게이트웨이 하나만 등록하면, 게이트웨이가 그 에이전트에 배정된 모든 서버의 도구를 검색하고 호출합니다. Claude Code, Codex, Pi, Antigravity는 앱에서 바로 연결합니다. stdio MCP 서버를 등록할 수 있는 다른 클라이언트도 게이트웨이를 사용할 수 있습니다.
 
-**[Windows x64 ZIP 다운로드 (v0.0.2)](https://github.com/eerraa/mcp-panel/releases/download/v0.0.2/mcp-panel-0.0.2-windows-x64.zip)** · [릴리스 노트 및 SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.2)
+**[Windows x64 ZIP 다운로드 (v0.0.3)](https://github.com/eerraa/mcp-panel/releases/download/v0.0.3/mcp-panel-0.0.3-windows-x64.zip)** · [릴리스 노트 및 SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.3)
 
 ![MCP Panel 예제 화면. 네 에이전트의 서버 배정과 실행 옵션 차이를 비교합니다.](panel-example.ko.png)
 
