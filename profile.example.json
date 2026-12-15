@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "example-local": {
+      "enabled": false,
+      "url": "http://127.0.0.1:8080/mcp",
+      "description": "Local HTTP example",
+      "enabled_tools": ["list_items"],
+      "startup_timeout_sec": 5,
+      "tool_timeout_sec": 120
+    },
+    "example-stdio": {
+      "enabled": false,
+      "command": "C:\\Tools\\example-mcp.exe",
+      "args": ["--stdio"],
+      "disabled_tools": ["delete"]
+    },
+    "example-https": {
+      "enabled": false,
+      "url": "https://example.org/mcp",
+      "env_http_headers": {"X-API-Key": "EXAMPLE_API_KEY"}
+    }
+  }
+}

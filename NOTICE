@@ -1,0 +1,16 @@
+MCP Panel
+
+An earlier, separately implemented Fusion bridge was derived from
+jumpifequal/mcp-stdio-http-bridge 2.2.3, commit 041f28b2bc5d1da14bad8e7e1a3f0d304f3d938f.
+https://github.com/jumpifequal/mcp-stdio-http-bridge
+Apache License 2.0. The file was modified for cache-first initialization,
+prevention of automatic tool-call replay, and Windows EOF handling.
+That adapter is not included in this release.
+
+The Windows x64 ZIP includes Node.js 24.18.0 (https://nodejs.org/).
+See oauth/NODE-LICENSE.txt for its license and bundled notices.
+
+The ZIP also includes mcp-remote 0.18.3 and its production dependencies.
+https://github.com/punkpeye/mcp-remote
+MIT License. See oauth/node_modules/mcp-remote/LICENSE. Third-party dependencies
+retain their respective licenses and notices under oauth/node_modules.

@@ -1,0 +1,156 @@
+import json
+from pathlib import Path
+import runpy
+import sys
+import socket
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import local_ports as ports
+
+
+panel = runpy.run_path(str(Path(__file__).resolve().parents[1] / "panel.pyw"))
+normalize = panel["normalize"]
+
+
+class LocalPorts(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        ctx = patch.object(ports, "SETTINGS", self.folder/"settings.json")
+        ctx.start()
+        self.addCleanup(ctx.stop)
+
+    def test_no_registration_means_no_footer(self):
+        self.assertEqual(ports.load_settings(), {})
+        self.assertEqual(ports.targets({}, {"leftover": 4000}), {})
+        with patch.object(ports, "listeners") as listeners:
+            self.assertEqual(ports.summary(ports.lookup({})), "")
+            listeners.assert_not_called()
+
+    def test_loopback_only(self):
+        for url in (None, "file:///path", "http://[", "https://example.org/mcp",
+                    "http://localhost.example.org", "http://127.0.0.1:0", "http://localhost:70000"):
+            self.assertIsNone(ports.endpoint(url))
+        self.assertEqual(ports.endpoint("https://LOCALHOST./mcp"), ("localhost",443))
+        self.assertEqual(ports.endpoint("http://127.0.0.3/mcp"), ("127.0.0.3",80))
+        self.assertEqual(ports.endpoint("http://[::1]:4567/path?hidden"), ("::1",4567))
+
+    def test_groups_enabled_registrations(self):
+        rows = {"custom":{"entries":{
+            "A":normalize({"httpUrl":"http://localhost:1234/mcp"}),
+            "B":normalize({"serverUrl":"http://localhost:1234/sse","type":"sse"}),
+            "C":normalize({"url":"https://localhost:4321"}),
+            "D":normalize({"url":"http://localhost:5678", "enabled":False})}},
+            "ignored":{"entries":{"A":None, "B":normalize({"command":"file"}),
+                                  "C":normalize({"url":"http://localhost", "disabled":True})}}}
+        groups=ports.targets(rows,{})
+        self.assertEqual(groups,{("custom","localhost",1234):("A","B"),
+                                 ("custom","localhost",4321):("C",)})
+        with patch.object(ports,"listeners",return_value={("::1",1234)}) as check:
+            state=ports.lookup(groups)
+            check.assert_called_once_with({1234,4321})
+            self.assertIn("열림 1",ports.summary(state))
+            self.assertIn("닫힘 1",ports.summary(state))
+
+    def test_port_mapping_tracks_current_json_and_can_be_removed(self):
+        file=self.folder/"port.json"
+        rows={"helper":{"entries":{"A":normalize({"command":"file"}),
+                                   "B":normalize({"command":"file","disabled":True}),
+                                   "C":normalize({"url":"https://example.org"})}}}
+        ports.set_source("helper",str(file))
+        groups=ports.targets(rows,ports.load_settings())
+        self.assertEqual(list(groups.values()),[("A",)])
+        self.assertIn("확인 불가",ports.summary(ports.lookup(groups)))
+        with patch.object(ports,"listeners",return_value={("0.0.0.0",4567)}):
+            file.write_text('{"port":4567,"other":"sensitive"}')
+            summary=ports.summary(ports.lookup(groups))
+            self.assertIn("helper  열림",summary)
+            self.assertNotIn("sensitive",summary)
+            file.write_text('{"port":4568}')
+            self.assertIn("닫힘",ports.summary(ports.lookup(groups)))
+        ports.set_source("helper","1234")
+        self.assertEqual(ports.load_settings(),{"helper":1234})
+        ports.set_source("helper","")
+        self.assertEqual(ports.targets(rows,ports.load_settings()),{})
+
+    def test_reject_invalid_settings_and_json(self):
+        for source in (True, [], {}, 0, 65536, "relative.json", str(self.folder/"foo.txt"),
+                       r"\\server\share\file.json"):
+            ports.SETTINGS.write_text(json.dumps({"bad":source}))
+            with self.assertRaises(ValueError):
+                ports.load_settings()
+        file=self.folder/"port.json"
+        for data in ("{", "{}", '{"port":true}', '{"port":70000}', '{"port":99}'+" "*65536):
+            file.write_text(data)
+            self.assertIsNone(ports.resolve_port(str(file)))
+
+    def test_listener_address_family_and_missing_permission(self):
+        keys=[("a","::1",1234),("b","127.0.0.1",1234),("c","127.0.0.1",5678)]
+        with patch.object(ports,"listeners",return_value={("::",1234),("10.0.0.1",5678)}):
+            status=ports.lookup(keys)
+            self.assertEqual(list(status.values()),[(1234,True),(1234,False),(5678,False)])
+            self.assertIn("3개",ports.summary(status))
+        with patch.object(ports,"listeners",side_effect=PermissionError()):
+            self.assertTrue(all(s is None for p,s in ports.lookup(keys).values()))
+
+    @unittest.skipUnless(sys.platform=="win32","Windows panel")
+    def test_native_listener_status(self):
+        for family,host in ((socket.AF_INET,"127.0.0.1"),(socket.AF_INET6,"::1")):
+            with socket.socket(family) as listener:
+                listener.bind((host,0))
+                port = listener.getsockname()[1]
+                self.assertNotIn((host,port),ports.listeners({port}))
+                listener.listen()
+                self.assertEqual(ports.listeners({port}) & {(host,port)}, {(host,port)})
+
+    @unittest.skipUnless(sys.platform=="win32","Windows panel")
+    def test_port_editor_round_trip(self):
+        import tkinter as tk
+        from tkinter import ttk
+        root=tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        rows={"sample":{"entries":{"A":normalize({"command":"test"})}}}
+        ui=panel["Panel"].__new__(panel["Panel"])
+        ui.root,ui.scale,ui.fonts,ui.rows,ui.selected=root,1,{},rows,None
+        ui.port_groups,ui.port_state={},{}
+        with patch.object(ui,"refresh"), patch("tkinter.messagebox.showerror",side_effect=AssertionError):
+            for value in ("3456",""):
+                win=ui.port_dialog()
+                box,=win.winfo_children()
+                row=box.winfo_children()[-1]
+                field,=[w for w in row.winfo_children() if type(w) is ttk.Entry]
+                field.delete(0,"end")
+                field.insert(0,value)
+                row.winfo_children()[-1].invoke()
+                ui.port_groups=ports.targets(rows,ports.load_settings())
+                self.assertEqual(bool(ui.port_groups),bool(value))
+        self.assertEqual(ports.load_settings(),{})
+
+    def test_path_explanation_hides_values(self):
+        items=[normalize({"command":"app","env":{"DATA_DIR":path}})
+               for path in (r"C:\work\first",r"C:\work\second")]
+        explanation=panel["difference_notes"](items)
+        self.assertIn("경로",explanation)
+        self.assertNotIn("work",explanation)
+        items=[normalize({"command":"app"}),normalize({"command":"app","enabled_tools":["a"],"tool_timeout_sec":200})]
+        self.assertIn("호출 제한 · 허용 목록",panel["difference_notes"](items))
+
+    def test_show_only_differing_keys_and_policy_summary(self):
+        a=normalize({"command":"run","env":{"APP_HOME":"private1","SAME":"same"}})
+        b=normalize({"command":"run","env":{"APP_HOME":"private2","SAME":"same"},
+                     "enabled_tools":["a","b"],"tool_timeout_sec":300})
+        a["index"]="cached"
+        panel["difference_notes"]([a,b])
+        self.assertIn("변수 차이  ·  APP_HOME",a["notes"])
+        self.assertIn("호출 제한  ·  기본 120초",a["notes"])
+        self.assertIn("호출 제한  ·  300초",b["notes"])
+        self.assertIn("허용 목록  ·  2개 지정",b["notes"])
+        for secret in ("private","SAME"):
+            self.assertNotIn(secret,str(a["notes"]+b["notes"]))
+        self.assertEqual(normalize({"enabled_tools":["b","a"]})["compare"],
+                         normalize({"enabled_tools":["a","b"]})["compare"])
+        self.assertIsNone(normalize({"url":"http://localhost:bad"})["endpoint"])
