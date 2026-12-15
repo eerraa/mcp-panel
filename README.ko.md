@@ -4,7 +4,7 @@
 
 MCP Panel은 여러 에이전트의 MCP 서버를 한 화면에서 관리하는 Windows 앱입니다. 에이전트마다 `mcp-panel` 게이트웨이 하나만 등록하면, 게이트웨이가 그 에이전트에 배정된 모든 서버의 도구를 검색하고 호출합니다. Claude Code, Codex, Pi, Antigravity는 앱에서 바로 연결합니다. stdio MCP 서버를 등록할 수 있는 다른 클라이언트도 게이트웨이를 사용할 수 있습니다.
 
-**[Windows x64 ZIP 다운로드 (v0.0.3)](https://github.com/eerraa/mcp-panel/releases/download/v0.0.3/mcp-panel-0.0.3-windows-x64.zip)** · [릴리스 노트 및 SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.3)
+**[Windows x64 ZIP 다운로드 (v0.0.4)](https://github.com/eerraa/mcp-panel/releases/download/v0.0.4/mcp-panel-0.0.4-windows-x64.zip)** · [릴리스 노트 및 SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.4)
 
 ![MCP Panel 예제 화면. 네 에이전트의 서버 배정과 실행 옵션 차이를 비교합니다.](panel-example.ko.png)
 
@@ -14,6 +14,7 @@ MCP Panel은 여러 에이전트의 MCP 서버를 한 화면에서 관리하는 
 
 - **한 번 등록하고 필요한 곳에 배정합니다.** 에이전트마다 서버, 환경 변수, 실행 옵션과 도구 권한을 다르게 둘 수 있고, **설정 차이**에서 다른 부분을 확인합니다.
 - **앱을 켜지 않아도 에이전트를 시작할 수 있습니다.** 게이트웨이는 시작할 때 저장된 도구 목록만 읽고, 호출이나 갱신이 필요할 때 해당 서버에 연결합니다.
+- **로컬 앱의 재시작을 감지합니다.** 바뀐 포트, URL과 인증 정보를 서비스의 [로컬 JSON 파일](docs/usage.ko.md#로컬-json-연결)에서 읽습니다.
 - **OAuth 로그인 하나를 공유합니다.** 같은 계정을 쓸 프로필만 고르세요. ZIP에 이를 위한 Node.js와 `mcp-remote`가 포함됩니다.
 - **모델 컨텍스트를 작게 유지합니다.** 에이전트는 개별 검색 도구 또는 공통 도구 세 개를 보며, 큰 결과는 필터링하고 이어 읽을 수 있습니다. 자주 쓰는 읽기 도구는 바로 노출할 수 있습니다.
 
@@ -21,7 +22,7 @@ MCP Panel은 여러 에이전트의 MCP 서버를 한 화면에서 관리하는 
 
 1. ZIP 전체를 계속 사용할 폴더에 풀고 **MCP Panel.exe**를 엽니다.
 2. **에이전트 연결** → 에이전트 선택 → **연결**.
-3. **서버 추가** → 명령·URL 직접 입력, OAuth 로그인 또는 JSON·TOML 예시 가져오기를 고르고 사용할 에이전트를 체크합니다.
+3. **서버 추가** → 명령·URL 직접 입력, 로컬 JSON 연결, OAuth 로그인 또는 JSON·TOML 예시 가져오기를 고르고 사용할 에이전트를 체크합니다.
 4. 서버를 선택하고 **관리** → **연결 및 갱신**으로 도구 목록을 저장합니다.
 5. 에이전트에서 MCP를 다시 연결합니다.
 
@@ -46,4 +47,4 @@ MCP Panel은 여러 에이전트의 MCP 서버를 한 화면에서 관리하는 
 
 ## 라이선스
 
-게이트웨이, 패널과 AppSandbox 어댑터는 이 프로젝트의 Python 구현입니다. [LICENSE](LICENSE)와 [NOTICE](NOTICE)를 참고하세요.
+게이트웨이, 패널과 로컬 JSON 연결 기능는 이 프로젝트의 Python 구현입니다. [LICENSE](LICENSE)와 [NOTICE](NOTICE)를 참고하세요.

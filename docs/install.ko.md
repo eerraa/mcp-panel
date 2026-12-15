@@ -6,17 +6,13 @@ MCP Panel 설치, 에이전트 연결과 제거 방법입니다. 앱의 일상�
 
 ## Windows ZIP
 
-1. [Windows x64 ZIP](https://github.com/eerraa/mcp-panel/releases/download/v0.0.3/mcp-panel-0.0.3-windows-x64.zip)을 내려받습니다. SHA-256은 [릴리스 페이지](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.3)에 있습니다.
+1. [Windows x64 ZIP](https://github.com/eerraa/mcp-panel/releases/download/v0.0.4/mcp-panel-0.0.4-windows-x64.zip)을 내려받습니다. SHA-256은 [릴리스 페이지](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.4)에 있습니다.
 2. ZIP 전체를 계속 사용할 폴더에 풉니다. **MCP Panel.exe**, **mcp-panel-gateway.exe**와 `oauth` 폴더를 함께 두세요.
 3. **MCP Panel.exe**를 엽니다.
 
 에이전트를 연결하면 게이트웨이 경로가 에이전트 설정에 저장됩니다. 나중에 폴더를 옮겼다면 에이전트를 다시 연결하세요.
 
 ZIP에 공유 OAuth용 Node.js와 `mcp-remote`가 포함되어 있어 Python, Node.js, npm을 따로 설치할 필요가 없습니다. 등록하는 서버는 `uvx`, `npx`, Docker 같은 자체 런타임이 필요할 수 있습니다.
-
-### AppSandbox 어댑터 사용하기
-
-로컬 AppSandbox 서비스를 사용하려면 MCP Panel에 stdio 서버를 추가하세요. 실행 명령에 ZIP에 포함된 `mcp-panel-gateway.exe`의 절대 경로를 넣고 인수에 `["--appsandbox"]`를 입력합니다. 에이전트의 기존 `--profile` 등록은 유지하세요. 어댑터가 요청할 때마다 서비스의 최신 연결 정보를 읽습니다. AppSandbox 서비스가 필요하며 별도로 Python을 설치할 필요는 없습니다.
 
 ## 에이전트 연결
 
@@ -68,6 +64,7 @@ Codex 환경이 도구 검색을 지원하지 않거나 Antigravity가 스키마
 프로필은 `mcpServers` 객체를 가진, 사용자가 신뢰하는 실행 설정입니다.
 
 - **stdio** · `command`, `args`와 선택적 `env`, `env_vars`, `env_from`, `cwd`.
+- **로컬 JSON** · 실행할 때마다 주소나 토큰이 달라지는 서비스의 `connection_file`. [로컬 JSON 연결](usage.ko.md#로컬-json-연결)을 참고하세요.
 - **HTTP** · `url`. 외부 주소는 HTTPS만, 루프백 주소는 HTTP도 허용합니다. `env_http_headers`에 헤더 이름과 환경 변수 이름을 연결하거나 `bearer_token_env_var`를 사용합니다. 비밀 값은 프로필에 넣지 마세요.
 - **공통 항목** · `enabled`, `description`, `startup_timeout_sec`, `tool_timeout_sec`, `enabled_tools`, `disabled_tools`, `confirm_tools`, `read_tools`, `pinned_tools`. 각 의미는 [사용 가이드](usage.ko.md#권한과-승인)에 있습니다.
 

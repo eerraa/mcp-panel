@@ -3,6 +3,7 @@ import re
 from copy import deepcopy
 from urllib.parse import urlsplit
 from i18n import tr
+from connection_file import valid_path, valid_endpoint, valid_pointer
 
 
 class ValidationError(ValueError):
@@ -19,7 +20,32 @@ POLICIES = ("enabled_tools","disabled_tools","confirm_tools","read_tools","pinne
 TABS = (tr("General"), tr("Environment variables"), tr("Run options"), tr("Tools & permissions"))
 
 
+def transport_kind(cfg):
+    if "connection_file" in cfg:
+        return "JSON"
+    return "HTTP" if "url" in cfg else "stdio"
+
+
+def check_file(spec):
+    if (not isinstance(spec, dict) or spec.keys() - {"path","port","url","endpoint","token","header"}
+            or not all(isinstance(v,str) for v in spec.values()) or not valid_path(spec.get("path",""))):
+        raise ValidationError(tr("Choose an absolute path to a local .json file."))
+    if (("port" in spec) == ("url" in spec) or ("url" in spec and "endpoint" in spec)
+            or not valid_endpoint(spec.get("endpoint","/mcp"))):
+        raise ValidationError(tr("Choose either a port with a path such as /mcp or a full URL field."))
+    if any(not valid_pointer(spec[k]) for k in ("port","url","token") if k in spec):
+        raise ValidationError(tr("Use JSON pointers such as /port, /server/url or /token."))
+    if "header" in spec and ("token" not in spec or not HEADER.fullmatch(spec["header"])
+                             or spec["header"].lower() in RESERVED_HEADERS):
+        raise ValidationError(tr("Check the custom header name and token field."))
+
+
 def check_transport(cfg):
+    if "connection_file" in cfg:
+        if any(k in cfg for k in (*HTTP,*STDIO,"command","url")):
+            raise ValidationError(tr("Some items don't match the connection type."))
+        check_file(cfg["connection_file"])
+        return
     local = "command" in cfg
     if local == ("url" in cfg) or any(k in cfg for k in (HTTP if local else STDIO)):
         raise ValidationError(tr("Some items don't match the connection type."))
@@ -60,6 +86,9 @@ def reference(value):
 
 def imported(entry):
     cfg = deepcopy(entry)
+    if "connection_file" in cfg:
+        # Only explicit local configuration may select a file to read.
+        raise ValueError()
     if "disabled" in cfg and type(cfg["disabled"]) is bool:
         del cfg["disabled"]
     if any(cfg.get(k) for k in ("pinned_tools","read_tools")):

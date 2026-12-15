@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from gateway import load_profile, validate_profile, Failure
 from exposure import INDEXED_CLIENTS
-from configuration import imported, POLICIES
+from configuration import imported, POLICIES, transport_kind
 
 HOME = Path.home()
 DATA = HOME / ".agents/mcp-panel"
@@ -274,7 +274,7 @@ def edit_profiles(name, clients, config, *, expected=None):
         validate_profile({"mcpServers": {name: config}})
         if "command" in config:
             require(config["command"].strip(), "Missing command.")
-        else:
+        elif "url" in config:
             from transport import HTTP
             HTTP(config)
     changes = []
@@ -392,7 +392,7 @@ def sync_options(name, source, targets, fields, expected, edited):
         if client==source:
             entries[name]=edited
         else:
-            require(("url" in cfg)==("url" in edited) and
+            require(transport_kind(cfg)==transport_kind(edited) and
                     ("MCP_REMOTE_CONFIG_DIR" in cfg.get("env",{}))==("MCP_REMOTE_CONFIG_DIR" in edited.get("env",{})),
                     "Different transport.")
             for field in fields:

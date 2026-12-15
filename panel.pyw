@@ -55,10 +55,15 @@ def normalize(v):
     url = v.get("serverUrl", v.get("url", v.get("httpUrl","")))
     args = v.get("args") or []
     typ = "STDIO" if cmd else ("SSE" if v.get("type")=="sse" else ("HTTP" if url else "?"))
+    spec = v.get("connection_file")
+    if spec:
+        typ = "JSON"
     env = v.get("env") or {}
     if not isinstance(env,dict):raise ValueError("Invalid environment.")
     off = v.get("enabled") is False or v.get("disabled") is True
     auth = []
+    if spec and "token" in spec:
+        auth.append(tr("Custom header") if "header" in spec else "Bearer")
     for k,label in [("headersHelper",tr("Dynamic headers")),("env_http_headers",tr("Env headers")),
                     ("bearer_token_env_var",tr("Token variable")),("oauth","OAuth"),("auth",tr("Auth config"))]:
         if v.get(k): auth.append(label)
@@ -79,7 +84,9 @@ def normalize(v):
     if v.get("exposure") in ("direct","hidden","deferred","codemode"): extra.append(v["exposure"])
     if any("timeout" in k for k in v): extra.append(tr("Timeouts"))
     if v.get("required"): extra.append(tr("Required"))
-    if cmd:
+    if spec:
+        dest = ntpath.basename(spec["path"])
+    elif cmd:
         dest = ntpath.basename(cmd)
     else:
         try:
@@ -89,7 +96,7 @@ def normalize(v):
             dest=tr("Unknown host")
     ignored={"env_from","type","url","serverUrl","httpUrl","command","args","env","env_vars","enabled",
              "disabled","description","headers","http_headers","headersHelper","env_http_headers",
-             "bearer_token_env_var","auth","oauth"}
+             "bearer_token_env_var","auth","oauth","connection_file"}
     options={k:x for k,x in v.items() if k not in ignored}
     for key in POLICIES:
         if isinstance(options.get(key),list) and all(isinstance(n,str) for n in options[key]):
@@ -102,8 +109,13 @@ def normalize(v):
     labels = {"transport":typ, "disabled":off, "target":(ntpath.normcase(cmd) if cmd else url),
               "args":args, "auth":auth, "env":(env,refs),
               "options":options}
+    address = None if cmd else local_ports.endpoint(url)
+    if spec:
+        labels["target"] = {k:spec[k] for k in ("path","port","url","endpoint") if k in spec}
+        labels["auth"] = [auth,spec.get("token"),spec.get("header")]
+        address = ("localhost",tuple(sorted(labels["target"].items())))
     return {"type":typ, "dest":dest, "off":off, "auth":", ".join(auth),
-            "endpoint":None if cmd else local_ports.endpoint(url),
+            "endpoint":address,
             "options":"  ·  ".join(extra), "compare": labels}
 
 
@@ -216,6 +228,7 @@ def shade(color, amount=0.08):
 
 
 CHIPS={"STDIO":("#285C74","#E7F1FA"),"HTTP":("#136757","#DCF4EB"),"SSE":("#6D4F91","#F4ECFF"),
+       "JSON":("#305897","#E8F0FD"),
        tr("Off"):(AMBER,AMBER_BG)}
 HELP = tr(
     "Getting started\n"
@@ -350,6 +363,7 @@ class Panel:
         m.add_command(label=tr("Exit"),command=self.root.destroy)
         m=menu(tr("Server"))
         m.add_command(label=tr("Add server…"),accelerator="Ctrl+N",command=lambda:Editor(self))
+        m.add_command(label=tr("Local JSON connection…"),command=lambda:Editor(self).kind.set("JSON"))
         m.add_command(label=tr("Add OAuth server…"),command=self.oauth_dialog)
         m.add_command(label=tr("Import from JSON · TOML…"),accelerator="Ctrl+I",command=self.import_dialog)
         m.add_separator()
@@ -433,6 +447,7 @@ class Panel:
                           direction="below")
         menu=tk.Menu(add,tearoff=0,font=self.f(13))
         menu.add_command(label=tr("Enter a command or URL"),command=lambda:Editor(self))
+        menu.add_command(label=tr("Local JSON connection…"),command=lambda:Editor(self).kind.set("JSON"))
         menu.add_command(label=tr("OAuth sign-in server"),command=self.oauth_dialog)
         menu.add_command(label=tr("Import JSON · TOML sample"),command=self.import_dialog)
         add["menu"]=menu

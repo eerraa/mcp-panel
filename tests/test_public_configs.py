@@ -157,6 +157,46 @@ class Editing(unittest.TestCase):
     def current(self):
         return {c:load_profile(manage.profile(c))["demo"] for c in ("claude","codex","pi")}
 
+    @unittest.skipUnless(sys.platform=="win32","Windows panel")
+    def test_local_json_edit_and_compare_offline(self):
+        import tkinter as tk
+        import local_ports
+        panel=runpy.run_path(str(Path(__file__).resolve().parents[1]/"panel.pyw"))
+        for app,client in panel["CLIENT_BY_APP"].items():
+            panel["FILES"][app]=manage.HOME/manage.CLIENTS[client]
+        root=tk.Tk()
+        self.addCleanup(root.destroy)
+        root.withdraw()
+        path=manage.HOME/"demo.json"
+        with patch.object(root,"after"),patch.object(panel["Panel"],"scan"), \
+             patch("tkinter.messagebox.showerror",side_effect=AssertionError):
+            gui=panel["Panel"](root)
+            edit=Editor(gui)
+            edit.kind.set("JSON")
+            edit.key.insert(0,"desktop")
+            edit.file.path.insert(0,str(path))
+            edit.file.mode.set("bearer")
+            edit.choices["codex"].set(True)
+            edit.choices["pi"].set(True)
+            cfg=edit.build()
+            self.assertEqual(cfg,{"connection_file":{"path":str(path),"port":"/port","token":"/token"}})
+            edit.submit()
+            self.assertFalse(path.exists())
+            edit=Editor(gui,"codex","desktop")
+            self.assertFalse(edit.dirty())
+            edit.file.source.set("url")
+            edit.file.pointer.delete(0,"end")
+            edit.file.pointer.insert(0,"/server/url")
+            edit.file.mode.set("header")
+            edit.submit()
+            row=gui.rows["desktop"]
+            self.assertEqual(row["sections"],[0,1])
+            self.assertNotIn(str(path),str(row["entries"]["Codex"]["dest"]))
+            path.write_text(json.dumps({"port":2345,"server":{"url":"http://localhost:1234/mcp"}}))
+            groups=local_ports.targets({"desktop":row},{})
+            self.assertEqual({local_ports.resolve_port(k[2]) for k in groups},{1234,2345})
+            self.assertEqual(load_profile(manage.profile("pi"))["desktop"],cfg)
+
     def test_sync_scoped_to_selected_options(self):
         old=self.current()
         updated=dict(old["codex"],startup_timeout_sec=20,tool_timeout_sec=600)

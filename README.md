@@ -4,7 +4,7 @@
 
 MCP Panel is a Windows app for managing MCP servers across several agents. Each agent registers one `mcp-panel` gateway, and the gateway finds and calls the tools of every server you assign to that agent. Claude Code, Codex, Pi and Antigravity are connected from the app. Any other client that can register a stdio MCP server can use the gateway too.
 
-**[Download Windows x64 ZIP (v0.0.3)](https://github.com/eerraa/mcp-panel/releases/download/v0.0.3/mcp-panel-0.0.3-windows-x64.zip)** · [Release notes and SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.3)
+**[Download Windows x64 ZIP (v0.0.4)](https://github.com/eerraa/mcp-panel/releases/download/v0.0.4/mcp-panel-0.0.4-windows-x64.zip)** · [Release notes and SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.4)
 
 ![MCP Panel comparing server assignments and run options across four agents](panel-example.png)
 
@@ -14,6 +14,7 @@ In this example, `filesystem` uses **Config A** (default 120-second call limit) 
 
 - **Register once, assign anywhere.** Each agent can have its own servers, environment variables, run options and tool permissions. **Differences** shows where they diverge.
 - **Agents start without the app.** The gateway reads saved tool lists at startup and connects to a server only when a call or refresh needs it.
+- **Follow local app restarts.** Read a changing port, URL and optional token from the service’s [local JSON file](docs/usage.md#local-json-connections).
 - **Share one OAuth login.** Pick the profiles that should use the same account. The ZIP bundles Node.js and `mcp-remote` for this.
 - **Keep the model's context small.** Agents see either indexed tools or three shared tools, can filter and page large results, and you can pin frequently used read tools.
 
@@ -21,7 +22,7 @@ In this example, `filesystem` uses **Config A** (default 120-second call limit) 
 
 1. Extract the whole ZIP to a folder you will keep, and open **MCP Panel.exe**.
 2. **Connect agents** → choose an agent → **Connect**.
-3. **Add server** → enter a command or URL, sign in with OAuth, or import a JSON/TOML example, and check the agents that should use it.
+3. **Add server** → enter a command or URL, select a local JSON connection, sign in with OAuth, or import a JSON/TOML example, and check the agents that should use it.
 4. Select the server → **Manage** → **Connect & refresh** to save its tool list.
 5. Reconnect MCP in your agent.
 
@@ -46,4 +47,4 @@ Details and caveats for each step are in the guides below.
 
 ## License
 
-The gateway, panel and AppSandbox adapter are implemented in Python by this project. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+The gateway, panel and local JSON connector are implemented in Python by this project. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

@@ -29,15 +29,32 @@ Choose **View → Language** to select System, English or 한국어. System uses
 
 ## Add a server
 
-**Add server** offers three ways in. Each asks which connected agents should use the server. A name that is already registered cannot be added again.
+**Add server** offers four ways in. Each asks which connected agents should use the server. A name that is already registered cannot be added again.
 
 - **Enter a command or URL.** A stdio executable with a JSON array of arguments, or an HTTPS or loopback HTTP URL with headers mapped from environment variables.
+- **Local JSON connection.** Read a changing HTTP address and optional credentials from the service's own file.
 - **OAuth sign-in server.** An HTTPS MCP URL using Streamable HTTP or SSE. See [Shared OAuth](#shared-oauth).
 - **Import JSON · TOML sample.** Paste a trusted example or open a file. Supports `mcpServers`, `servers`, `mcp_servers`, `mcp`, and a single JSON server with `name`. You pick one server and it is added turned off. Nothing is installed or run, and the source file is not changed. Arguments are copied as-is, so read the original first.
 
 Import recognizes `${VAR}`, `${env:VAR}` and `{env:VAR}` in environment variables and headers, Bearer headers, and Codex's `bearer_token_env_var`. It skips literal environment and header values, interactive host inputs such as `${input:...}`, URL query strings and unsupported options. Add those yourself in the editor.
 
 After adding a server, select it and use **Manage → Connect & refresh** to save its tool list, then reconnect MCP in the agent.
+
+### Local JSON connections
+
+Choose **Add server → Local JSON connection** for a local Streamable HTTP service. Give it a name and select the agents. Use a trusted local UTF-8 JSON file of up to 64 KiB. You can enter the absolute path while the service is off. For safety, importing a sample cannot select a local connection file.
+
+1. In **General**, select **Port field** and enter a JSON pointer such as `/runtime/port`. The gateway uses `http://127.0.0.1` with that port and the path you enter (default `/mcp`). Alternatively, choose **Full URL field** and enter a pointer such as `/server/url`. Only HTTP or HTTPS on `127.0.0.1`, `localhost` or `[::1]` is supported. Omit user info, queries and fragments.
+2. Under **Authentication**, choose no authentication, Bearer or a custom header. For either authenticated mode, enter a pointer such as `/auth/key`. A custom header such as `X-API-Key` gets the raw value. Never paste the token. Use `~1` for a slash and `~0` for a tilde in a field name.
+3. Save, start the service and **Connect & refresh**. The gateway checks the file before sending requests and starts a new session when the address or token changes. It never replays a tool call. If the file changes during approval, refresh the list and review the action again.
+
+Example profile entry for a service that publishes a port and a Bearer token in nested fields
+
+~~~json
+{"connection_file":{"path":"C:/ProgramData/Example/service.json","port":"/runtime/port","token":"/auth/key"}}
+~~~
+
+For AppSandbox, choose `C:\ProgramData\AppSandbox\host.json`, **Full URL field** `/mcpEndpoint` and **Bearer** `/token`. This replaces the v0.0.3 `--appsandbox` command. When upgrading, record any custom permissions and timeouts, replace the old stdio entry with this connection and restore those settings. Keep the agent's gateway registration.
 
 ## Assign agents
 

@@ -6,17 +6,13 @@ This guide covers installing MCP Panel, connecting agents and removing it. For d
 
 ## Windows ZIP
 
-1. Download the [Windows x64 ZIP](https://github.com/eerraa/mcp-panel/releases/download/v0.0.3/mcp-panel-0.0.3-windows-x64.zip). The [release page](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.3) lists its SHA-256.
+1. Download the [Windows x64 ZIP](https://github.com/eerraa/mcp-panel/releases/download/v0.0.4/mcp-panel-0.0.4-windows-x64.zip). The [release page](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.4) lists its SHA-256.
 2. Extract the whole ZIP to a folder you will keep. **MCP Panel.exe**, **mcp-panel-gateway.exe** and the `oauth` folder must stay together.
 3. Open **MCP Panel.exe**.
 
 Agents store the gateway's path when you connect them. If you move the folder later, connect the agents again.
 
 The ZIP bundles Node.js and `mcp-remote` for shared OAuth, so you do not need Python, Node.js or npm. Servers you register may still need their own runtime, such as `uvx`, `npx` or Docker.
-
-### Optional AppSandbox adapter
-
-To use the local AppSandbox service, add a stdio server in MCP Panel. Set its command to the absolute path of the bundled `mcp-panel-gateway.exe` and its arguments to `["--appsandbox"]`. Keep the normal `--profile` registration in each agent. The adapter reads the service's current connection details on demand. It requires the AppSandbox service but no separate Python installation.
 
 ## Connect an agent
 
@@ -68,6 +64,7 @@ Add `--client codex` or `--client antigravity` to use indexed tools. For Codex, 
 A profile is a trusted execution configuration with an `mcpServers` object.
 
 - **stdio** · `command` and `args`, with optional `env`, `env_vars`, `env_from` and `cwd`.
+- **Local JSON** · `connection_file` for local services with changing addresses or tokens. See [Local JSON connections](usage.md#local-json-connections).
 - **HTTP** · `url`. Remote addresses must use HTTPS. Loopback addresses may use HTTP. Map header names to environment variable names in `env_http_headers`, or use `bearer_token_env_var`. Do not put secret values in the profile.
 - **Common fields** · `enabled`, `description`, `startup_timeout_sec`, `tool_timeout_sec`, `enabled_tools`, `disabled_tools`, `confirm_tools`, `read_tools`, `pinned_tools`. The meaning of each is in [Use the panel](usage.md#permissions-and-approval).
 

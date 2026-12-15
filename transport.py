@@ -11,10 +11,11 @@ import subprocess
 import threading
 import time
 from urllib.parse import urlsplit
+import connection_file
 
 LIMIT = 64 * 1024 * 1024
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
-VERSION = "0.0.3"
+VERSION = "0.0.4"
 
 
 def encode(value):
@@ -23,6 +24,10 @@ def encode(value):
 
 class Failure(Exception):
     """Safe to report to callers. Never include headers, command lines or raw stderr."""
+
+
+class ConnectionChanged(Failure):
+    """The request has not left the gateway."""
 
 
 class Cancellation:
@@ -182,9 +187,17 @@ def sse_reply(response, request_id, deadline):
     raise Failure("No matching SSE response.")
 
 
+def local_snapshot(config):
+    try:
+        return connection_file.read(config["connection_file"])
+    except ValueError:
+        raise ConnectionChanged("Check the local service, connection file and JSON fields.") from None
+
+
 class HTTP:
-    def __init__(self, config):
-        self.url = urlsplit(config["url"])
+    def __init__(self, config, snapshot=None):
+        self.snapshot = snapshot
+        self.url = urlsplit(snapshot[0] if snapshot else config["url"])
         self.config = config
         self.session = self.version = None
         if (not self.url.hostname or self.url.username is not None or self.url.fragment
@@ -195,6 +208,11 @@ class HTTP:
     def send(self, obj, timeout):
         url = self.url
         headers = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
+        if self.snapshot is not None:
+            # Do not send a reviewed call or DELETE to a different service after rotation.
+            if local_snapshot(self.config) != self.snapshot:
+                raise ConnectionChanged("Local connection changed. Refresh the tool list.")
+            headers.update(self.snapshot[1])
         for header, key in self.config.get("env_http_headers", {}).items():
             if not os.environ.get(key):
                 raise Failure("A required header environment variable is missing.")
@@ -264,9 +282,15 @@ class Session:
             token.check()
         if self.transport and isinstance(self.transport, Pipe) and self.transport.process.poll() is not None:
             self.close()
+        snapshot = None
+        if "connection_file" in self.config:
+            snapshot = local_snapshot(self.config)
+            if self.transport and self.transport.snapshot != snapshot:
+                # Abandon the old session. Its port may already belong to another process.
+                self.transport = None
         if self.transport:
             return False
-        self.transport = (Pipe if "command" in self.config else HTTP)(self.config)
+        self.transport = Pipe(self.config) if "command" in self.config else HTTP(self.config, snapshot)
         init = self.rpc("initialize", {"protocolVersion": VERSIONS[1], "capabilities": {},
                                        "clientInfo": {"name": "mcp-panel", "version": VERSION}})
         if init.get("protocolVersion") not in VERSIONS:

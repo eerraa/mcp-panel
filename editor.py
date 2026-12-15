@@ -8,7 +8,7 @@ from tkinter import ttk, messagebox, filedialog
 from urllib.parse import urlsplit
 
 from manage import CLIENTS, edit_profiles, profile, sync_options
-from configuration import TABS, POLICIES, VARIABLE, ValidationError, check_transport
+from configuration import TABS, POLICIES, VARIABLE, ValidationError, check_transport, transport_kind
 from i18n import tr
 from gateway import Server, load_profile
 from ui_kit import PAPER, ScrollFrame, center, install_style
@@ -39,6 +39,8 @@ def names(value):
 def current_target(cfg):
     """A value-free summary of the saved destination: executable name or host only."""
     try:
+        if "connection_file" in cfg:
+            return tr("Local JSON") + "  ·  " + ntpath.basename(cfg["connection_file"]["path"])
         if "command" in cfg:
             args = len(cfg.get("args") or [])
             return "STDIO  ·  " + ntpath.basename(cfg["command"]) + (tr("  ·  {0} args").format(args) if args else "")
@@ -207,6 +209,60 @@ class Bindings:
         return cfg
 
 
+class ConnectionFields:
+    """Edit selectors only. The form never opens the service's file."""
+    def __init__(self, parent, auth_parent, spec, field, p):
+        self.frame = box = ttk.Frame(parent)
+        self.auth_frame = auth = ttk.Frame(auth_parent)
+        self.path = field(box, tr("Local JSON file"), spec.get("path",""),
+                          note=tr("Choose the service's own file. It can be missing while the app is closed."))
+        def choose():
+            path = filedialog.askopenfilename(parent=box.winfo_toplevel(),filetypes=[("JSON","*.json")])
+            if path:
+                self.path.delete(0,"end")
+                self.path.insert(0,path)
+        ttk.Button(box,text=tr("Choose file"),command=choose).pack(anchor="w",pady=p(4))
+        def radios(frame, options, value):
+            var = tk.StringVar(frame,value)
+            row = ttk.Frame(frame)
+            row.pack(fill="x",pady=p(4))
+            for key,label in options:
+                ttk.Radiobutton(row,text=label,variable=var,value=key).pack(side="left",padx=(0,p(10)))
+            return var
+        self.source = radios(box,[("port",tr("Port field")),("url",tr("Full URL field"))],
+                             "url" if "url" in spec else "port")
+        self.pointer = field(box,tr("JSON pointer"),spec.get("url",spec.get("port","/port")),
+                             note=tr("Examples: /port or /server/url. Only loopback addresses are allowed."))
+        self.endpoint = field(box,tr("HTTP path for port mode"),spec.get("endpoint","/mcp"))
+        self.endpoint_default = "endpoint" in spec
+        ttk.Label(box,text=tr("Set authentication in the next tab."),style="Muted.TLabel").pack(anchor="w",pady=p(6))
+        ttk.Label(auth,text=tr("Authentication from the same JSON file"),style="Heading.TLabel").pack(anchor="w")
+        self.mode = radios(auth,[("none",tr("No authentication")),("bearer","Bearer"),("header",tr("Custom header"))],
+                           "header" if "header" in spec else "bearer" if "token" in spec else "none")
+        self.token = field(auth,tr("Token field"),spec.get("token","/token"),
+                           note=tr("Enter the JSON pointer, never the token itself."))
+        self.header = field(auth,tr("Header name"),spec.get("header","X-API-Key"),
+                            note=tr("Custom headers send the value as written. Bearer adds the prefix automatically."))
+        def update(*_):
+            self.endpoint.configure(state="normal" if self.source.get()=="port" else "disabled")
+            self.token.configure(state="disabled" if self.mode.get()=="none" else "normal")
+            self.header.configure(state="normal" if self.mode.get()=="header" else "disabled")
+        for var in (self.source,self.mode):
+            var.trace_add("write",update)
+        update()
+
+    def settings(self):
+        source = self.source.get()
+        result = {"path":self.path.get().strip(),source:self.pointer.get().strip()}
+        if source == "port" and (self.endpoint_default or self.endpoint.get().strip() != "/mcp"):
+            result["endpoint"] = self.endpoint.get().strip()
+        if self.mode.get() != "none":
+            result["token"] = self.token.get().strip()
+        if self.mode.get() == "header":
+            result["header"] = self.header.get().strip()
+        return result
+
+
 class Editor:
     def __init__(self, panel, client=None, name="", copy_to=False, tab=0, marks=()):
         self.panel, self.client, self.copy_to = panel, client, copy_to
@@ -281,18 +337,22 @@ class Editor:
                 widget.title=title
                 return widget
             self.key = field(conn,tr("Name"),name,bool(client),"" if client else tr("Letters, digits, - or _ recommended. Used as the tool name prefix in agents."))
-            self.kind = tk.StringVar(value="HTTP" if "url" in self.old else "stdio")
+            self.kind = tk.StringVar(value=transport_kind(self.old))
             ttk.Label(conn,text=tr("Connection type"),style="Heading.TLabel").pack(anchor="w",pady=(p(10),0))
             row = ttk.Frame(conn)
             row.pack(fill="x",pady=(p(3),0))
             self.auth = "MCP_REMOTE_CONFIG_DIR" in self.old.get("env",{})
-            for kind,text in (("stdio",tr("Local process (STDIO)")),("HTTP",tr("Remote URL (HTTP)"))):
+            for kind,text in (("stdio",tr("Local process (STDIO)")),("HTTP",tr("Remote URL (HTTP)")),("JSON",tr("Local JSON"))):
                 ttk.Radiobutton(row,text=text,value=kind,variable=self.kind,
                                 state="disabled" if client else "normal").pack(side="left",padx=(0,p(14)))
             keep=tr("  ·  leave blank to keep current") if client else ""
-            self.destination = field(conn,tr("Command or server URL")+keep,"",self.auth)
-            self.params = field(conn,tr("Run arguments  ·  JSON array")+(tr("  ·  [] clears all") if client else ""),"",self.auth)
-            self.hint=ttk.Label(conn,style="Muted.TLabel",wraplength=p(600))
+            target=ttk.Frame(conn)
+            target.pack(fill="x")
+            basic=ttk.Frame(target)
+            basic.pack(fill="x")
+            self.destination = field(basic,tr("Command or server URL")+keep,"",self.auth)
+            self.params = field(basic,tr("Run arguments  ·  JSON array")+(tr("  ·  [] clears all") if client else ""),"",self.auth)
+            self.hint=ttk.Label(basic,style="Muted.TLabel",wraplength=p(600))
             self.hint.pack(anchor="w",pady=p(5))
             self.summary = field(conn,tr("Description for tool search"),self.old.get("description",""),
                                  note=tr("Helps agents find this server. Optional."))
@@ -324,16 +384,23 @@ class Editor:
             else:
                 self.local=Bindings(env,self.old,p=p)
                 self.remote=Bindings(env,self.old,True,p=p)
+                self.file=ConnectionFields(target,env,self.old.get("connection_file",{}),field,p)
+                self.file_initial=self.file.settings()
+                env_tab=book.tab(1,"text")
                 def change(*_):
                     http=self.kind.get()=="HTTP"
+                    dynamic=self.kind.get()=="JSON"
+                    book.tab(1,text=env_tab.replace(TABS[1],tr("Authentication")) if dynamic else env_tab)
+                    for frame in (basic,self.file.frame,self.local.frame,self.remote.frame,self.file.auth_frame):
+                        frame.pack_forget()
+                    (self.file.frame if dynamic else basic).pack(fill="x")
+                    (self.file.auth_frame if dynamic else self.remote.frame if http else self.local.frame).pack(fill="both",expand=True)
+                    for widget in (self.cwd,browse):
+                        widget.configure(state="disabled" if http or dynamic else "normal")
                     self.params.configure(state="disabled" if http else "normal")
-                    self.cwd.configure(state="disabled" if http else "normal")
-                    browse.configure(state="disabled" if http else "normal")
                     self.destination.title.configure(text=(tr("Server URL") if http else tr("Command"))+keep)
                     self.hint.configure(text=(tr("HTTPS or local HTTP URL. Omit keys and query strings. Set up authentication in the ‘Environment variables’ tab.")
                         if http else tr("Example   npx  +  [\"-y\", \"package\"]      or      uvx  +  [\"package\"]")))
-                    for form in (self.local,self.remote):form.frame.pack_forget()
-                    (self.remote if http else self.local).frame.pack(fill="both",expand=True)
                 self.kind.trace_add("write",change)
                 change()
             self.restrict = tk.BooleanVar(value="enabled_tools" in self.old)
@@ -371,7 +438,7 @@ class Editor:
             if not self.client:
                 drafts=[] if self.auth else [self.local,self.remote]
                 return bool(self.key.get().strip() or self.destination.get().strip() or self.params.get().strip()
-                            or any(b.rows for b in drafts))
+                            or any(b.rows for b in drafts) or self.file.settings()!=self.file_initial)
             return self.build()!=self.old
         except Exception:
             return True
@@ -387,9 +454,12 @@ class Editor:
     def build(self):
         cfg = self.old.copy()
         dest, params = self.destination.get().strip(), self.params.get().strip()
-        if not self.client and not dest:
+        dynamic=self.kind.get()=="JSON"
+        if not self.client and not dest and not dynamic:
             raise ValidationError(tr("Enter a command or URL."))
-        if not self.auth:
+        if dynamic:
+            cfg["connection_file"]=self.file.settings()
+        elif not self.auth:
             http=self.kind.get()=="HTTP"
             bindings=self.remote if http else self.local
             if bindings.rows!=bindings.original:
@@ -439,7 +509,7 @@ class Editor:
         try:
             draft=self.build()
             possible={c:load_profile(profile(c)).get(self.name) for c,a in LABELS.items() if a in self.panel.modes}
-            expected={c:v for c,v in possible.items() if v and ("url" in v)==("url" in draft)
+            expected={c:v for c,v in possible.items() if v and transport_kind(v)==transport_kind(draft)
                       and ("MCP_REMOTE_CONFIG_DIR" in v.get("env",{}))==self.auth}
             if self.client not in expected or self.old!=expected[self.client]:raise ValueError()
         except Exception:

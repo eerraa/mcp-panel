@@ -19,9 +19,9 @@ import discovery
 import result_view
 import recommendations
 from configuration import check_transport
-from transport import Failure, Session, VERSION, VERSIONS, encode, current_request
+from transport import ConnectionChanged, Failure, Session, VERSION, VERSIONS, encode, current_request
 
-OPTIONS = {"command", "args", "env", "env_vars", "env_from", "cwd", "url", "env_http_headers", "bearer_token_env_var",
+OPTIONS = {"command", "args", "env", "env_vars", "env_from", "cwd", "url", "connection_file", "env_http_headers", "bearer_token_env_var",
            "enabled", "description", "enabled_tools", "disabled_tools",
            "startup_timeout_sec", "tool_timeout_sec", "confirm_tools", "read_tools", "pinned_tools"}
 
@@ -53,7 +53,7 @@ def validate_profile(doc):
     for name, cfg in doc["mcpServers"].items():
         if not re.fullmatch(r"[\w.-]{1,100}", name) or not isinstance(cfg, dict):
             raise Failure("Invalid server entry.")
-        if cfg.keys() - OPTIONS or ("command" in cfg) == ("url" in cfg):
+        if cfg.keys() - OPTIONS or len(cfg.keys() & {"command","url","connection_file"}) != 1:
             raise Failure("Unknown configuration field or ambiguous transport.")
         for key in ("args", "env_vars", "enabled_tools", "disabled_tools", "confirm_tools","read_tools","pinned_tools"):
             if key in cfg and (not isinstance(cfg[key], list) or not all(isinstance(v, str) for v in cfg[key])):
@@ -222,6 +222,9 @@ class Server:
             operations.record(self.profile, self.name, result, start,activity)
             self.record("error" if result.get("isError") else "success")
             return result
+        except ConnectionChanged as exc:
+            self.close()
+            return message(f"{exc} No tool call sent.", True)
         except Exception as exc:
             operations.record(self.profile, self.name, None, start)
             self.record("uncertain")
@@ -573,19 +576,11 @@ class Gateway:
 
 def main():
     parser = argparse.ArgumentParser()
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--profile", type=Path)
-    mode.add_argument("--appsandbox", action="store_true",
-                      help="Run the bundled stdio adapter for the local AppSandbox service.")
+    parser.add_argument("--profile", type=Path, required=True)
     parser.add_argument("--client", choices=(*exposure.INDEXED_CLIENTS, "claude", "pi"),
                         help="Use this client's recommended tool exposure. Omit for common tools.")
     parser.add_argument("--refresh", metavar="SERVER")
     args = parser.parse_args()
-    if args.appsandbox:
-        if args.client or args.refresh is not None:
-            parser.error("--client and --refresh require --profile")
-        from appsandbox_mcp import main as run_adapter
-        return run_adapter()
     try:
         gateway = Gateway(args.profile.resolve(), client=None if args.refresh else args.client)
     except Exception:

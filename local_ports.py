@@ -6,6 +6,7 @@ import ctypes
 from functools import cache
 from pathlib import Path
 import socket
+import connection_file
 from urllib.parse import urlsplit
 
 from gateway import save
@@ -76,6 +77,9 @@ def set_source(name, value):
 
 def resolve_port(value):
     try:
+        if isinstance(value, tuple):
+            url, _ = connection_file.read(dict(value), address_only=True)
+            return endpoint(url)[1]
         if isinstance(value, str):
             with validate_file(value).open("rb") as f:
                 data = f.read(65537)
