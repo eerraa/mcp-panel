@@ -8,12 +8,12 @@
 
 ## Windows에 설치하기
 
-[Windows x64용 v0.0.5 ZIP](https://github.com/eerraa/mcp-panel/releases/download/v0.0.5/mcp-panel-0.0.5-windows-x64.zip)과 [해당 SHA-256 파일](https://github.com/eerraa/mcp-panel/releases/download/v0.0.5/mcp-panel-0.0.5-windows-x64.zip.sha256)을 같은 폴더에 내려받습니다.
+[Windows x64용 v0.0.6 ZIP](https://github.com/eerraa/mcp-panel/releases/download/v0.0.6/mcp-panel-0.0.6-windows-x64.zip)과 [해당 SHA-256 파일](https://github.com/eerraa/mcp-panel/releases/download/v0.0.6/mcp-panel-0.0.6-windows-x64.zip.sha256)을 같은 폴더에 내려받습니다.
 
 1. Windows 실행 파일에는 코드 서명이 없습니다. 새 ZIP과 그에 딸린 `.sha256` 파일이 있는 폴더에서 PowerShell을 열고 다음 명령을 실행합니다. 결과의 해시가 해당 파일의 첫 번째 값과 다르면 설치를 중단하세요.
 
    ~~~powershell
-   Get-FileHash .\mcp-panel-0.0.5-windows-x64.zip -Algorithm SHA256
+   Get-FileHash .\mcp-panel-0.0.6-windows-x64.zip -Algorithm SHA256
    ~~~
 
 2. 본인 계정이 관리하며 쓰기 가능한 고정 폴더에 ZIP 전체를 풀고 **MCP Panel.exe**, **mcp-panel-gateway.exe**, **oauth/**를 함께 둡니다. 기존 설치본이 있으면 에이전트 연결 전에 [이전·업데이트 절차](configuration.ko.md#windows-배포본-업데이트)를 따릅니다. 기존 `data/`는 그대로 유지하세요.

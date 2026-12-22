@@ -104,6 +104,53 @@ class NativeRuntime(test_runtime.Runtime):
         self.assertEqual(len(list((self.folder/".panel-cache").rglob("*.json"))), 1)
         self.assertEqual(len(list((self.folder/".panel-cache").rglob("*.history"))), 1)
 
+    def test_reload_closes_only_disabled_server(self):
+        for cfg in self.servers.values():
+            cfg["args"].append("--record-eof")
+        self.store()
+        self.start()
+        for n, name in enumerate(self.servers, 1):
+            self.call(n, "live", name)
+            self.assertFalse(self.replies.get(timeout=4)["result"]["isError"])
+        self.servers["one"]["enabled"] = False
+        self.store()
+        self.send("tools/list", {}, 3)
+        self.assertIn("result", self.replies.get(timeout=3))
+        first = self.folder/"one"
+        for _ in range(100):
+            if first.read_text().splitlines()[-1] == "eof":
+                break
+            time.sleep(.02)
+        self.assertEqual(first.read_text().splitlines(), ["start", "live", "eof"])
+        self.call(4, "again", "two-server")
+        self.assertFalse(self.replies.get(timeout=4)["result"]["isError"])
+        self.assertEqual((self.folder/"two-server").read_text().splitlines(), ["start", "live", "again"])
+
+    def test_reload_during_call_preserves_new_history_and_closes_old_session(self):
+        self.servers["one"]["args"].append("--record-eof")
+        self.store()
+        self.start()
+        self.call(1, "wait")
+        self.blocked()
+        self.servers["one"]["args"][-2] = str(self.folder/"replacement")
+        self.store()
+        self.send("tools/list", {}, 2)
+        self.assertEqual(self.replies.get(timeout=3)["id"], 2)
+        # A separate panel refresh can finish before the old invocation.
+        subprocess.run([GATEWAY, "--profile", self.path, "--refresh", "one"],
+                       check=True, timeout=5, capture_output=True)
+        history, = (self.folder/".panel-cache").rglob("*.history")
+        expected = history.read_bytes()
+        (self.folder/"one.resume").touch()
+        reply = self.replies.get(timeout=4)
+        self.assertEqual(reply["id"], 1)
+        self.assertFalse(reply["result"]["isError"])
+        self.proc.stdin.close()
+        self.assertEqual(self.proc.wait(timeout=4), 0)
+        self.assertEqual(history.read_bytes(), expected)
+        self.assertEqual((self.folder/"one").read_text().splitlines(), ["start", "wait", "eof"])
+        self.assertEqual((self.folder/"replacement").read_text().splitlines(), ["start", "eof"])
+
     def test_slow_reader_does_not_lose_replies(self):
         requests = b"".join(json.dumps(dict(jsonrpc="2.0", id=i, method="tools/list")).encode()+b"\n"
                             for i in range(64))
@@ -262,9 +309,19 @@ class NativeRuntime(test_runtime.Runtime):
         self.assertEqual(self.replies.get(timeout=5)["id"],4)
         self.assertEqual(events.count("tools/call"),2)
         self.assertIn("deleted",events)
+        deletes = events.count("deleted")
+        self.servers.clear()
+        self.store()
+        self.send("tools/list", {}, 5)
+        self.assertEqual(self.replies.get(timeout=3)["result"]["tools"], [])
+        self.proc.stdin.close()
+        self.assertEqual(self.proc.wait(timeout=4), 0)
+        self.assertEqual(events.count("deleted"), deletes + 1)
 
-    def tree(self, force):
+    def tree(self, force, retire=False):
         self.servers["one"]["args"].append("--grandchild")
+        if retire:
+            self.servers["one"]["args"].extend(["--record-eof", "--stall-on-eof"])
         self.store()
         self.start()
         self.call(1, "running")
@@ -276,6 +333,17 @@ class NativeRuntime(test_runtime.Runtime):
         self.assertTrue(handle.value)
         try:
             self.assertEqual(kernel.WaitForSingleObject(handle, 0), 258)
+            if retire:
+                del self.servers["one"]
+                self.store()
+                self.send("tools/list", {}, 2)
+                self.assertIn("result", self.replies.get(timeout=3))
+                for _ in range(100):
+                    if "eof" in (self.folder/"one").read_text().splitlines():
+                        break
+                    time.sleep(.01)
+                self.assertIn("eof", (self.folder/"one").read_text().splitlines())
+                self.assertEqual(kernel.WaitForSingleObject(handle, 0), 258)
             if force:
                 self.proc.kill()
             else:
@@ -292,6 +360,14 @@ class NativeRuntime(test_runtime.Runtime):
     @unittest.skipUnless(sys.platform=="win32", "Windows Job Objects")
     def test_grandchild_closed_on_force(self):
         self.tree(True)
+
+    @unittest.skipUnless(sys.platform=="win32", "Windows Job Objects")
+    def test_shutdown_during_server_retirement(self):
+        self.tree(False, retire=True)
+
+    @unittest.skipUnless(sys.platform=="win32", "Windows Job Objects")
+    def test_forced_exit_during_server_retirement(self):
+        self.tree(True, retire=True)
 
 
 class Installation:

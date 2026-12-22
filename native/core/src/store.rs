@@ -202,7 +202,10 @@ impl Store {
         Some(Catalog { tools, timestamp })
     }
     pub fn put(&self, cat: &Catalog) -> Result<()> {
-        self.writer()?.replace(
+        self.write_catalog(&self.writer()?, cat)
+    }
+    fn write_catalog(&self, writer: &CacheWriter, cat: &Catalog) -> Result<()> {
+        writer.replace(
             &self.path,
             &json!({"fingerprint":self.fingerprint,"timestamp":cat.timestamp,"tools":cat.tools}),
         )
@@ -236,15 +239,28 @@ impl Store {
             &json!({"fingerprint":self.fingerprint,"items":items}),
         )
     }
-    pub fn record(&self, state: &str) {
-        let Ok(writer) = self.writer() else { return };
+    /// Check the profile after acquiring the same lock used for retirement.
+    /// A late RPC must not replace the history or catalog of its successor.
+    pub fn update(
+        &self,
+        state: &str,
+        catalog: Option<&Catalog>,
+        current: impl FnOnce() -> bool,
+    ) -> Result<()> {
+        let writer = self.writer()?;
+        if !current() {
+            return Err("Profile changed. Refresh the panel.".into());
+        }
+        if let Some(cat) = catalog {
+            self.write_catalog(&writer, cat)?;
+        }
         let mut h = self.history();
         h.insert(0, json!([now(), state]));
         h.truncate(12);
-        let _ = self.write_history(&writer, &h);
+        self.write_history(&writer, &h)
     }
     pub fn remove(&self) {
-        if !self.path.exists() && !self.path.with_extension("history").exists() {
+        if !self.path.parent().unwrap().is_dir() {
             return;
         }
         let Ok(_writer) = self.writer() else { return };
@@ -267,13 +283,13 @@ mod tests {
         let store = Store::new(&profile, "demo", &json!({}));
         let dir = cache_dir(&profile);
         let pending = dir.join(".mcp-panel-cache.pending");
-        store.record("indexed");
+        store.update("indexed", None, || true).unwrap();
         let other = dir.join("unrelated.tmp");
         fs::write(&other, b"keep").unwrap();
         for _ in 0..4 {
             fs::write(&pending, b"partial").unwrap();
             assert!(!store.history().is_empty());
-            store.record("success");
+            store.update("success", None, || true).unwrap();
             assert!(!pending.exists());
         }
         assert_eq!(store.history().len(), 5);
@@ -288,9 +304,32 @@ mod tests {
         let store = Store::new(&profile, "demo", &json!({}));
         std::thread::scope(|s| {
             for _ in 0..6 {
-                s.spawn(|| store.record("success"));
+                s.spawn(|| store.update("success", None, || true).unwrap());
             }
         });
         assert_eq!(store.history().len(), 6);
+    }
+
+    #[test]
+    fn stale_updates_cannot_republish_or_replace_a_new_catalog() {
+        let root = tempfile::tempdir().unwrap();
+        let profile = root.path().join("profile.json");
+        let old = Store::new(&profile, "demo", &json!({"command":"old"}));
+        let cfg = json!({"command":"new"});
+        let new = Store::new(&profile, "demo", &cfg);
+        let catalog = Catalog {
+            tools: Servers::new(),
+            timestamp: 100,
+        };
+        new.update("indexed", Some(&catalog), || true).unwrap();
+        assert!(old.update("offline", None, || false).is_err());
+        assert!(old.update("indexed", Some(&catalog), || false).is_err());
+        old.remove();
+        assert_eq!(new.read(&cfg).unwrap().timestamp, 100);
+        assert_eq!(new.history()[0][1], "indexed");
+        new.remove();
+        assert!(old.update("success", None, || false).is_err());
+        assert!(!new.path.exists());
+        assert!(!new.path.with_extension("history").exists());
     }
 }

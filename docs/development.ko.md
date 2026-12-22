@@ -54,11 +54,13 @@ python -I -B panel.pyw --self-test
 - **무결성과 개인 자료** — `package_windows.py`는 명시한 파일만 수집합니다. 빈 폴더에서 설치 스크립트를 끈 `npm ci`를 실행하고 Node.js 24.18.0과 라이선스를 검증합니다. ZIP 경로, 이름 중복, CRC와 파일별 SHA-256을 확인한 뒤 `dist/rust/`에 압축을 푼 앱과 ZIP, 체크섬을 만듭니다. Cargo 의존성 고지는 `RUST-LICENSES.txt`에 포함됩니다. 실사용 폴더를 직접 압축하지 마세요. 배포본은 `data/`, 프로필, 인증 자료와 캐시를 제외합니다.
 - **검사** — `check_native.py`는 별도 사용자 홈, 가짜 서버와 격리된 Windows 데스크톱으로 등록, 이전 복구, WebUI API, 승인 거부, 취소와 프로세스 트리 종료를 확인합니다. `check_portable.py`는 한글과 공백이 있는 경로에 ZIP을 풀고 PATH에는 Windows 시스템 도구만 남깁니다. 표준 입력 종료 3회와 `TerminateProcess` 강제 종료 3회 동안 별도 TEMP에 디렉터리가 잠깐이라도 생성되면 실패합니다. 실제 계정 없이 로컬 모의 발급자로 OAuth 공유, 만료와 재승인을 확인합니다. ZIP 옆에 해당 `.sha256` 파일을 유지하세요.
 
+게이트웨이의 종료 처리를 수정할 때는 `check_native.py NativeRuntime`으로 프로필 변경과 종료가 겹치는 경우를 검사합니다. 비활성화된 서버의 EOF, 삭제한 HTTP 세션의 종료 요청, 늦게 도착한 응답의 이력 분리, 강제 종료 후 자손 프로세스의 생존 여부를 확인합니다.
+
 ### Python 복구용 빌드
 
 ~~~powershell
 .\build.ps1 -Runtime Onedir
-python -I -B tests/check_portable.py .\dist\mcp-panel-0.0.5-onedir-windows-x64.zip
+python -I -B tests/check_portable.py .\dist\mcp-panel-0.0.6-onedir-windows-x64.zip
 ~~~
 
 PyInstaller 6.22.3과 `mcp-panel.spec`의 단일 `COLLECT`로 `build/portable/`에 onedir 번들을 만듭니다. 루트의 두 EXE가 `_internal/`에 있는 Python, 웹 화면과 승인 팝업용 Tcl/Tk를 공유합니다. 이 복구용 앱과 ZIP은 `dist/`에 생성됩니다. 두 버전 모두 `%TEMP%\_MEI*`에 압축을 풀지 않습니다. Python 버전은 기존 사용자 홈의 데이터를 읽으므로 EXE 교체 전에 [기존 등록을 복원](configuration.ko.md#windows-배포본-업데이트)해야 합니다.

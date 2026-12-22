@@ -8,12 +8,12 @@ Connect one agent, ask it for the time in Seoul, then give another agent access 
 
 ## Install the Windows app
 
-Download the [Windows x64 ZIP for v0.0.5](https://github.com/eerraa/mcp-panel/releases/download/v0.0.5/mcp-panel-0.0.5-windows-x64.zip) and [its SHA-256 file](https://github.com/eerraa/mcp-panel/releases/download/v0.0.5/mcp-panel-0.0.5-windows-x64.zip.sha256) into the same folder.
+Download the [Windows x64 ZIP for v0.0.6](https://github.com/eerraa/mcp-panel/releases/download/v0.0.6/mcp-panel-0.0.6-windows-x64.zip) and [its SHA-256 file](https://github.com/eerraa/mcp-panel/releases/download/v0.0.6/mcp-panel-0.0.6-windows-x64.zip.sha256) into the same folder.
 
 1. The Windows executables are unsigned. In PowerShell, open the folder containing the new ZIP and its adjacent `.sha256` file. Compare the hash with the first value in that file. Stop if they differ.
 
    ~~~powershell
-   Get-FileHash .\mcp-panel-0.0.5-windows-x64.zip -Algorithm SHA256
+   Get-FileHash .\mcp-panel-0.0.6-windows-x64.zip -Algorithm SHA256
    ~~~
 
 2. Extract the entire ZIP into a permanent, writable folder controlled by your account. Keep **MCP Panel.exe**, **mcp-panel-gateway.exe** and **oauth/** together. For an existing installation, [migrate or update](configuration.md#update-the-windows-zip) before connecting agents. Leave an existing `data/` folder in place.

@@ -255,6 +255,9 @@ impl Session {
             number: 0,
         }
     }
+    pub(crate) fn is_open(&self) -> bool {
+        self.conn.is_some()
+    }
     pub async fn close(&mut self) {
         match self.conn.take() {
             Some(Connection::Pipe(p)) => p.owner.stop().await,

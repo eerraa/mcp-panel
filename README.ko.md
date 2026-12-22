@@ -6,7 +6,7 @@
 
 서버를 한 번 등록하고 사용할 에이전트를 선택합니다. 문서 검색 계정은 네 에이전트가 공유하고, 파일 수정 도구는 한 에이전트에만 허용할 수 있습니다. 에이전트별 설정은 한 화면에서 비교하고 필요한 항목만 변경합니다.
 
-**[Windows x64 다운로드 · v0.0.5](https://github.com/eerraa/mcp-panel/releases/download/v0.0.5/mcp-panel-0.0.5-windows-x64.zip)** · [시작하기](docs/start.ko.md) · [사용법](docs/usage.ko.md) · [릴리스 노트와 SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.5)
+**[Windows x64 다운로드 · v0.0.6](https://github.com/eerraa/mcp-panel/releases/download/v0.0.6/mcp-panel-0.0.6-windows-x64.zip)** · [시작하기](docs/start.ko.md) · [사용법](docs/usage.ko.md) · [릴리스 노트와 SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.6)
 
 **기존 Python ZIP을 사용 중이라면** 에이전트를 연결하기 전에 [프로필과 로그인 자료를 이전](docs/configuration.ko.md#windows-배포본-업데이트)하세요. 새 Rust 실행 파일은 설치 폴더에서 직접 실행하므로 게이트웨이를 강제 종료해도 `_MEI` 폴더가 남지 않습니다. 개인 자료가 담긴 `data/` 폴더는 공유하지 마세요.
 

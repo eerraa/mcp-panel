@@ -54,11 +54,13 @@ python -I -B panel.pyw --self-test
 - **Integrity and privacy** — `package_windows.py` uses an explicit file list, a clean `npm ci` with scripts disabled, pinned Node.js 24.18.0 and verified license files. It checks ZIP paths, duplicate names, CRCs and per-file SHA-256, then writes the extracted app, ZIP and checksum to `dist/rust/`. Cargo dependency notices go into `RUST-LICENSES.txt`. Never zip a running installation. The release excludes `data/`, profiles, credentials and caches.
 - **Tests** — `check_native.py` uses isolated homes, fake servers and a private Windows desktop for a synthetic approval refusal. It checks registration, migration recovery, the WebUI API, cancellation and process trees. `check_portable.py` extracts into a path containing Korean characters and spaces, limits PATH to Windows system tools, and watches a separate TEMP directory for even transient directory creation during three EOF exits and three calls to `TerminateProcess`. A local issuer tests shared OAuth, expiry and reauthorization. No live account is required. Keep the matching `.sha256` file beside the ZIP.
 
+When changing gateway shutdown, run `check_native.py NativeRuntime` to cover profile changes during a session. The tests check EOF on disable, HTTP session deletion on removal, isolation of late responses from the new history and termination of descendants during forced shutdown.
+
 ### Python recovery build
 
 ~~~powershell
 .\build.ps1 -Runtime Onedir
-python -I -B tests/check_portable.py .\dist\mcp-panel-0.0.5-onedir-windows-x64.zip
+python -I -B tests/check_portable.py .\dist\mcp-panel-0.0.6-onedir-windows-x64.zip
 ~~~
 
 PyInstaller 6.22.3 uses `mcp-panel.spec` and a single `COLLECT` to create the onedir bundle in `build/portable/`. The two root executables share Python, web assets and the Tcl/Tk approval runtime in `_internal/`. The fallback and its ZIP go to `dist/`. Neither runtime extracts to `%TEMP%\_MEI*`. The Python edition reads the old user-home data layout. [Restore the old registrations](configuration.md#update-the-windows-zip) before reverting executables.

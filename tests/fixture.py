@@ -58,3 +58,5 @@ for line in sys.stdin:
     print(json.dumps(reply), flush=True)
 if "--record-eof" in sys.argv:
     record("eof")
+if "--stall-on-eof" in sys.argv:
+    time.sleep(15)

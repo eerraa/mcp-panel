@@ -21,6 +21,22 @@ use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 
 type Registry = BTreeMap<String, Arc<Server>>;
+
+#[derive(Default)]
+struct Upstreams {
+    current: Registry,
+    closing: JoinSet<()>,
+}
+impl Upstreams {
+    fn retire(&mut self, server: Arc<Server>) {
+        // The per-server lock lets an already dispatched call finish. Never
+        // wait for its RPC, child exit or HTTP DELETE in the input loop.
+        if server.retire() {
+            self.closing.spawn(async move { server.close().await });
+        }
+    }
+}
+
 struct Route {
     server: String,
     item: Option<Value>,
@@ -53,7 +69,7 @@ pub struct Gateway {
     root: PathBuf,
     client: String,
     indexed: bool,
-    servers: Mutex<Registry>,
+    servers: Mutex<Upstreams>,
     routes: BTreeMap<String, Route>,
     recent: Mutex<(Instant, HashSet<Key>)>,
     pages: Mutex<Pages>,
@@ -66,7 +82,7 @@ impl Gateway {
             root,
             client,
             indexed,
-            servers: Mutex::new(Registry::new()),
+            servers: Mutex::default(),
             routes: BTreeMap::new(),
             recent: Mutex::new((Instant::now(), HashSet::new())),
             pages: Mutex::new(Pages::default()),
@@ -101,8 +117,10 @@ impl Gateway {
         Ok(g)
     }
     fn reload(&self) -> Result<Registry> {
-        let mut current = self.servers.lock().unwrap();
+        let mut pool = self.servers.lock().unwrap();
         let configs = config::profile(&self.profile)?;
+        while pool.closing.try_join_next().is_some() {}
+        let mut current = std::mem::take(&mut pool.current);
         let mut next = Registry::new();
         for (name, cfg) in configs.into_iter().filter(|(_, cfg)| config::enabled(cfg)) {
             let server = if current.get(&name).is_some_and(|s| s.cfg == cfg) {
@@ -112,23 +130,22 @@ impl Gateway {
             };
             next.insert(name, server);
         }
-        for previous in current.values() {
+        for previous in current.into_values() {
             self.pages.lock().unwrap().invalidate(previous.id);
+            pool.retire(previous);
         }
-        *current = next.clone();
+        pool.current = next.clone();
         Ok(next)
     }
     pub fn expire(&self) {
         self.pages.lock().unwrap().expire()
     }
     pub async fn close(&self) {
-        let mut jobs = JoinSet::new();
-        for server in std::mem::take(&mut *self.servers.lock().unwrap()).into_values() {
-            jobs.spawn(async move {
-                server.close().await;
-            });
+        let mut pool = std::mem::take(&mut *self.servers.lock().unwrap());
+        for server in std::mem::take(&mut pool.current).into_values() {
+            pool.retire(server);
         }
-        while jobs.join_next().await.is_some() {}
+        while pool.closing.join_next().await.is_some() {}
     }
     pub fn lane(&self, params: &Value) -> String {
         self.routes
@@ -176,6 +193,7 @@ impl Gateway {
                     .servers
                     .lock()
                     .unwrap()
+                    .current
                     .keys()
                     .cloned()
                     .collect::<Vec<_>>()

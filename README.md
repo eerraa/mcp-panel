@@ -6,7 +6,7 @@
 
 Add a server once, then choose which agents can use it. Share a documentation login across all four agents and allow only one to edit files. Compare their settings side by side and apply just the changes you need.
 
-**[Download for Windows x64 · v0.0.5](https://github.com/eerraa/mcp-panel/releases/download/v0.0.5/mcp-panel-0.0.5-windows-x64.zip)** · [Get started](docs/start.md) · [Use the panel](docs/usage.md) · [Release notes and SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.5)
+**[Download for Windows x64 · v0.0.6](https://github.com/eerraa/mcp-panel/releases/download/v0.0.6/mcp-panel-0.0.6-windows-x64.zip)** · [Get started](docs/start.md) · [Use the panel](docs/usage.md) · [Release notes and SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.6)
 
 **Upgrading from the Python ZIP?** [Migrate your profiles and logins](docs/configuration.md#update-the-windows-zip) before connecting agents. The new Rust executables run directly from the installation folder, so an interrupted gateway leaves no `_MEI` runtime behind. Keep the new `data/` folder private.
 

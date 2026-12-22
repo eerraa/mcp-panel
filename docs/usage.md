@@ -43,6 +43,8 @@ Select a row in **Servers** to open its details.
 | **Recent history** | Shows the last 12 event times and outcomes for the current configuration. Arguments, responses and secrets are excluded. |
 | **Shared OAuth sign-in** | Shows the login state and [which profiles share it](configuration.md#shared-oauth). |
 
+When you disable, remove or reconfigure a server, the gateway closes its old connection on the next tool list or call. A request already sent to that server can still finish. Its result stays out of **Recent history** for the new configuration. Other servers stay connected.
+
 In **Agents**, use **Panel profile** to locate the profile or **Config file** to locate the agent’s settings. Direct entries are read-only in the panel.
 
 ## Edit a server

@@ -14,7 +14,10 @@ use serde_json::{Value, json};
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
-    sync::{Mutex, RwLock},
+    sync::{
+        Mutex, RwLock,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Instant,
 };
 use tokio_util::sync::CancellationToken;
@@ -46,6 +49,7 @@ pub struct Server {
     pub store: Store,
     profile: PathBuf,
     live: tokio::sync::Mutex<Live>,
+    retired: AtomicBool,
     unsaved: RwLock<Option<Catalog>>,
 }
 pub struct Call<'a> {
@@ -66,6 +70,7 @@ impl Server {
                 session: Session::new(cfg.clone()),
                 tools: None,
             }),
+            retired: AtomicBool::new(false),
             unsaved: RwLock::new(None),
         }
     }
@@ -76,8 +81,21 @@ impl Server {
             .clone()
             .or_else(|| self.store.read(&self.cfg))
     }
-    pub fn current(&self) -> bool {
-        config::profile(&self.profile).is_ok_and(|s| s.get(&self.name) == Some(&self.cfg))
+    fn current(&self) -> bool {
+        !self.retired.load(Ordering::Acquire)
+            && config::profile(&self.profile).is_ok_and(|s| s.get(&self.name) == Some(&self.cfg))
+    }
+    fn record(&self, state: &str) {
+        let _ = self.store.update(state, None, || self.current());
+    }
+    /// Reject further opens through old registry snapshots, even if the user
+    /// re-enables the same configuration. Idle, unopened servers need no task.
+    pub fn retire(&self) -> bool {
+        self.retired.store(true, Ordering::Release);
+        match self.live.try_lock() {
+            Ok(live) => live.session.is_open(),
+            Err(_) => true,
+        }
     }
     pub async fn close(&self) {
         self.live.lock().await.close().await
@@ -93,16 +111,20 @@ impl Server {
                     tools,
                     timestamp: now(),
                 };
-                live.tools = Some(cat.tools.clone());
-                if self.current() {
-                    *self.unsaved.write().unwrap() =
-                        self.store.put(&cat).is_err().then(|| cat.clone());
-                    self.store.record("indexed");
+                let saved = self
+                    .store
+                    .update("indexed", Some(&cat), || self.current())
+                    .is_ok();
+                if !saved && !self.current() {
+                    live.close().await;
+                    return Err("Profile changed. Refresh the panel.".into());
                 }
+                live.tools = Some(cat.tools.clone());
+                *self.unsaved.write().unwrap() = (!saved).then(|| cat.clone());
                 Ok(cat)
             }
             Err(e) => {
-                self.store.record("offline");
+                self.record("offline");
                 live.close().await;
                 Err(e)
             }
@@ -155,10 +177,13 @@ impl Server {
         cancel: &CancellationToken,
     ) -> Result<Value> {
         check(cancel)?;
+        if self.retired.load(Ordering::Acquire) {
+            return Err("Profile changed. Refresh the panel.".into());
+        }
         match live.session.connect(cancel).await {
             Ok(true) => live.tools = None,
             Err(e) => {
-                self.store.record("offline");
+                self.record("offline");
                 live.close().await;
                 return Err(e);
             }
@@ -229,7 +254,7 @@ impl Server {
                 args
             ]);
             if !approval::ask(call.root, &request, call.cancel).await {
-                self.store.record("declined");
+                self.record("declined");
                 return Err("Local approval declined or timed out. Nothing was sent.".into());
             }
         }
@@ -276,7 +301,7 @@ impl Server {
         );
         match result {
             Ok(value) => {
-                self.store.record(if value["isError"] == true {
+                self.record(if value["isError"] == true {
                     "error"
                 } else {
                     "success"
@@ -305,7 +330,7 @@ impl Server {
                 Ok(value)
             }
             Err(e) => {
-                self.store.record("uncertain");
+                self.record("uncertain");
                 live.close().await;
                 Err(format!(
                     "{e} Execution outcome uncertain. Check state before retrying. MCP Panel did not replay this call."
