@@ -4,26 +4,26 @@
 
 # Troubleshooting
 
-Start with the affected agent's card. **Manage → Recent status** shows recent outcomes for this configuration. A saved tool count only means that the panel has a catalog. An open port only means something is listening.
+Select the server, open **Recent history** and choose the affected agent. A saved tool count only means that the panel has a catalog. An open port only means something is listening.
 
-## I see File location instead of Manage
+## The server shows Direct
 
-The agent registered this server directly. MCP Panel can compare the entry but cannot edit it. Open **File location** to inspect the original. To move it, keep a private copy of its settings, connect the agent, remove the direct registration in the original client and [add the server to its profile](configuration.md#choose-a-connection). Review permissions before enabling it.
+The agent registered this server directly. MCP Panel can compare the entry but cannot edit it. Open **Agents → Config file** to inspect the original. To move it, keep a private copy of its settings, connect the agent, remove the direct registration in the original client and [add the server to its profile](configuration.md#choose-a-connection). Review permissions before enabling it.
 
 If tools appear twice, check the agent's own settings and host injection. With T3, Paseo or Orca, keep the host's MCP injection list empty for servers managed by the panel. Built-in host tools are separate. Project-level overrides do not appear in the panel.
 
 ## The agent cannot find a tool
 
-1. Check the correct profile. A dash means no assignment. **Off** means the entry is disabled, including after import. [Assign the server](usage.md#assign-agents) or turn it on after reviewing its configuration.
+1. Check the correct profile. A dash means no assignment. **Off** means the entry is disabled. Imported entries start this way unless you opt into loading tools. [Assign the server](usage.md#assign-agents) or turn it on after reviewing its configuration.
 2. Check [tool permissions](configuration.md#permissions-and-approval). An empty allowlist blocks every tool. A blocklist takes priority.
-3. Start the upstream service, then select **Manage → Connect & refresh** on this agent's card. F5 only redraws the panel with current settings.
+3. Start the upstream service, then select **Refresh all tools**. **Reload from config files** only rereads the settings.
 4. Reconnect MCP in that agent or start a new session. A shared profile may expose just three tools. In indexed mode, an `index_tools` entry means the tool list is missing. See [tool naming and discovery](agents.md).
 
 ## The server fails to start
 
 - **Local command** — test the launcher in PowerShell. For the [Time example](start.md), check `uvx --version`. Restart the agent after changing PATH. If the first package download takes longer than 10 seconds, increase **Run options → Startup timeout (s)**. The call timeout is separate.
 - **HTTP** — check the service, address and port. For a [local JSON connection](configuration.md#local-json-connections), check the file path and field names after restarting the app. Keep tokens out of screenshots and error reports.
-- **OAuth** — check which profiles share the login in **Manage → Shared OAuth**. If approval has expired, use **Sign in again** and complete the browser prompt. See [shared sign-in](configuration.md#shared-oauth) before changing the account.
+- **OAuth** — check which profiles share the login in **Shared OAuth sign-in**. If approval has expired, use **Sign in again** and complete the browser prompt. See [shared sign-in](configuration.md#shared-oauth) before changing the account.
 
 ## A call timed out or the connection changed
 

@@ -1,5 +1,9 @@
 MCP Panel
 
+The native Windows build includes Rust dependencies and bundled SQLite.
+See RUST-LICENSES.txt in the native ZIP for versions and license texts.
+SQLite is in the public domain. https://sqlite.org/copyright.html
+
 An earlier, separately implemented Fusion bridge was derived from
 jumpifequal/mcp-stdio-http-bridge 2.2.3, commit 041f28b2bc5d1da14bad8e7e1a3f0d304f3d938f.
 https://github.com/jumpifequal/mcp-stdio-http-bridge

@@ -186,41 +186,51 @@ class Recommendations(unittest.TestCase):
             self.assertFalse(self.call()["isError"])
         self.assertEqual(self.counter.read_text().splitlines(),["start","normal"])
 
-    @unittest.skipUnless(sys.platform=="win32","Windows management screen")
     def test_recommendation_screen_confirmation_and_undo(self):
-        import runpy
-        import tkinter as tk
-        from tkinter import ttk
+        from http.client import HTTPConnection
+        import threading
+        import local_ports
+        import web_server
+
         self.populate()
-        ui=runpy.run_path(str(Path(__file__).resolve().parents[1]/"panel.pyw"))
-        root=tk.Tk()
-        root.withdraw()
-        self.addCleanup(root.destroy)
-        panel=object.__new__(ui["Panel"])
-        panel.root,panel.scale,panel.fonts=root,1,{}
-        panel.modes={"Pi":False}
-        panel.refresh=lambda:None
-        window=panel.recommendation_dialog("Pi")
-        window.withdraw()
-        def widgets(parent):
-            for child in parent.winfo_children():
-                yield child
-                yield from widgets(child)
-        table=next(w for w in widgets(window) if isinstance(w,ttk.Treeview))
-        button=next(w for w in widgets(window) if isinstance(w,tk.Button) and w.cget("text")==tr("Pin"))
-        def select():
-            table.selection_set(table.get_children()[0])
-            root.update()
-            self.assertEqual(str(button.cget("state")),"normal")
-        select()
-        with patch("tkinter.messagebox.askyesno",return_value=False):
-            button.invoke()
-        self.assertEqual(load_profile(self.path)["app"],self.cfg)
-        with patch("tkinter.messagebox.askyesno",return_value=True),patch("tkinter.messagebox.showerror") as error:
-            button.invoke()
-            self.assertEqual(load_profile(self.path)["app"]["pinned_tools"],["read"])
-            select()
-            self.assertEqual(button.cget("text"),tr("Unpin"))
-            button.invoke()
-            self.assertEqual(load_profile(self.path)["app"],self.cfg)
-            error.assert_not_called()
+        self.enterContext(patch.object(manage, "HOME", self.home))
+        self.enterContext(patch.object(local_ports, "SETTINGS", self.home / "ports.json"))
+        manage.set_connected("pi", True, indexed=False)
+        server = self.enterContext(web_server.create_server(0))
+        worker = threading.Thread(target=server.serve_forever, args=(.02,), daemon=True)
+        worker.start()
+        self.addCleanup(worker.join, 2)
+        self.addCleanup(server.shutdown)
+
+        def call(method, path, body=None):
+            headers = {}
+            payload = None
+            if body is not None:
+                payload = json.dumps(body).encode()
+                headers["Content-Type"] = "application/json"
+            conn = HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+            try:
+                conn.request(method, path, payload, headers)
+                resp = conn.getresponse()
+                data = json.loads(resp.read())
+                self.assertEqual(resp.status, 200, (method, path, data))
+                self.assertTrue(data["ok"])
+                return data
+            finally:
+                conn.close()
+
+        listing = call("GET", "/api/recommendations?client=pi&days=30")
+        self.assertEqual(len(listing["rows"]), 1)
+        row = listing["rows"][0]
+        self.assertEqual((row["server"], row["tool"], row["status"], row["pinned"]),
+                         ("app", "read", "Suggested", False))
+        res = call("POST", "/api/recommendations/apply",
+                   {"client": "pi", "server": "app", "tool": "read", "key": row["key"], "days": 30})
+        self.assertTrue(res["pinned"])
+        self.assertEqual(load_profile(self.path)["app"]["pinned_tools"], ["read"])
+        row = call("GET", "/api/recommendations?client=pi&days=30")["rows"][0]
+        self.assertTrue(row["pinned"])
+        res = call("POST", "/api/recommendations/apply",
+                   {"client": "pi", "server": "app", "tool": "read", "key": row["key"], "days": 30})
+        self.assertFalse(res["pinned"])
+        self.assertEqual(load_profile(self.path)["app"], self.cfg)

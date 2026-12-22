@@ -1,0 +1,37 @@
+[workspace]
+members = ["native/core", "native/gateway", "native/panel"]
+resolver = "3"
+
+[workspace.package]
+version = "0.0.5"
+edition = "2024"
+rust-version = "1.91"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+panel-core = { path = "native/core" }
+panel-gateway = { path = "native/gateway" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
+sha2 = "0.10"
+regex = "1"
+url = "2"
+tokio = { version = "1", features = ["macros", "io-util", "fs", "process", "net", "signal", "rt-multi-thread", "time", "sync"] }
+tokio-util = "0.7"
+reqwest = { version = "0.12", default-features = false, features = ["native-tls", "json", "stream"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+tempfile = "3"
+uuid = { version = "1", features = ["v4"] }
+winresource = "0.1"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem",
+    "Win32_System_Threading", "Win32_System_JobObjects", "Win32_System_Diagnostics_ToolHelp",
+    "Win32_UI_WindowsAndMessaging", "Win32_UI_Controls", "Win32_UI_Controls_Dialogs",
+    "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_System_Com", "Win32_System_LibraryLoader",
+    "Win32_Graphics_Gdi", "Win32_Globalization", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock"
+] }
+
+[profile.release]
+strip = "symbols"
+lto = "thin"
+codegen-units = 8

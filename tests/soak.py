@@ -18,6 +18,38 @@ sys.path.insert(0, str(ROOT))
 import operations
 
 
+def interrupt_startup(count, gateway):
+    """Kill the native gateway as soon as its own test child becomes visible."""
+    assert sys.platform == "win32" and gateway.suffix.lower() == ".exe"
+    python = getattr(sys, "_base_executable", sys.executable)
+    with tempfile.TemporaryDirectory() as tmp:
+        config = Path(tmp)/"profile.json"
+        config.write_text(json.dumps({"mcpServers":{"local":{"command":python,
+            "args":["-I","-B","-c","import time; time.sleep(15)"]}}}), encoding="utf8")
+        for _ in range(count):
+            with subprocess.Popen([gateway.resolve(),"--profile",config,"--refresh","local"],
+                                  creationflags=subprocess.CREATE_NO_WINDOW) as proc:
+                owner = psutil.Process(proc.pid)
+                children = []
+                try:
+                    deadline = time.monotonic()+5
+                    while not children and time.monotonic()<deadline:
+                        children = owner.children()
+                    assert children, "The local child did not start"
+                    proc.kill()
+                    proc.wait(3)
+                    _, pending = psutil.wait_procs(children,timeout=2)
+                    assert not pending, "A process survived termination during startup"
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                        proc.wait()
+                    for child in children:
+                        if child.is_running():
+                            child.kill()
+        print(json.dumps({"interrupted_startups":count,"orphaned":0}))
+
+
 def exercise(seconds, gateway):
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
@@ -29,7 +61,8 @@ def exercise(seconds, gateway):
             name:{"command":python,"args":["-I","-B","-u",str(ROOT/"tests/fixture.py"),str(folder/name)],
                   "read_tools":["read"]}
             for name in names}}), encoding="utf8")
-        proc = subprocess.Popen([python,"-I","-B","-u",str(gateway),"--profile",str(config)],
+        launcher = [str(gateway.resolve())] if gateway.suffix.lower()==".exe" else [python,"-I","-B","-u",str(gateway)]
+        proc = subprocess.Popen([*launcher,"--profile",str(config)],
                                 stdin=subprocess.PIPE,stdout=subprocess.PIPE)
         monitor = psutil.Process(proc.pid)
         events = queue.Queue()
@@ -106,5 +139,9 @@ if __name__ == "__main__":
     arg = argparse.ArgumentParser()
     arg.add_argument("--seconds", type=int, default=300)
     arg.add_argument("--gateway",type=Path,default=ROOT/"gateway.py")
+    arg.add_argument("--interrupt-startup",type=int,default=0)
     opt = arg.parse_args()
-    exercise(opt.seconds,opt.gateway)
+    if opt.interrupt_startup:
+        interrupt_startup(opt.interrupt_startup,opt.gateway)
+    if opt.seconds>0:
+        exercise(opt.seconds,opt.gateway)

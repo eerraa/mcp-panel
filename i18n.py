@@ -26,6 +26,7 @@ def preference():
 
 
 def save_preference(choice):
+    global LANGUAGE
     if choice not in CHOICES:
         raise ValueError("Unsupported language")
     PREFERENCE.parent.mkdir(parents=True, exist_ok=True)
@@ -34,6 +35,7 @@ def save_preference(choice):
         f.write(choice.encode("ascii"))
     try:
         tmp.replace(PREFERENCE)
+        LANGUAGE = resolve(choice)
     finally:
         tmp.unlink(missing_ok=True)
 

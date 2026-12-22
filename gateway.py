@@ -4,7 +4,9 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from queue import Empty, Queue
 import re
+import signal
 import sys
 import tempfile
 import threading
@@ -19,7 +21,7 @@ import discovery
 import result_view
 import recommendations
 from configuration import check_transport
-from transport import ConnectionChanged, Failure, Session, VERSION, VERSIONS, encode, current_request
+from transport import Cancellation, ConnectionChanged, Failure, Session, VERSION, VERSIONS, encode, current_request
 
 OPTIONS = {"command", "args", "env", "env_vars", "env_from", "cwd", "url", "connection_file", "env_http_headers", "bearer_token_env_var",
            "enabled", "description", "enabled_tools", "disabled_tools",
@@ -562,13 +564,35 @@ class Gateway:
             return {key: []}
         raise LookupError
 
-    def serve(self):
+    def serve(self, shutdown):
         from scheduler import Scheduler
         aliases = {k:v[0] for k,v in self.pins.items()}
         aliases.update({k:v.server for k,v in self.routes.items()})
         scheduler = Scheduler(self.dispatch, sys.stdout.buffer, aliases=aliases)
+        lines = Queue(maxsize=16)
+
+        def read_stdin():
+            # A blocked Windows pipe read prevents Python's main thread from
+            # handling CTRL_BREAK. Give the reader its own buffer so shutdown
+            # never waits for the lock on sys.stdin's buffered stream.
+            try:
+                with open(sys.stdin.fileno(), "rb", closefd=False) as stream:
+                    for line in stream:
+                        lines.put(line)
+            except OSError:
+                pass  # The client closed its pipe.
+            finally:
+                lines.put(None)
+
+        threading.Thread(target=read_stdin, name="panel-stdin", daemon=True).start()
         try:
-            for line in sys.stdin.buffer:
+            while not shutdown.cancelled:
+                try:
+                    line = lines.get(timeout=.1)
+                except Empty:
+                    continue
+                if line is None or shutdown.cancelled:
+                    break
                 scheduler.accept(line)
         finally:
             scheduler.close()
@@ -581,18 +605,33 @@ def main():
                         help="Use this client's recommended tool exposure. Omit for common tools.")
     parser.add_argument("--refresh", metavar="SERVER")
     args = parser.parse_args()
+    shutdown = Cancellation()
+
+    def stop(signum, frame):
+        # A signal may interrupt a lock holder. Leave cleanup to the finally blocks.
+        shutdown.cancelled = True
+
+    signal.signal(signal.SIGTERM, stop)
+    if hasattr(signal, "SIGBREAK"):
+        signal.signal(signal.SIGBREAK, stop)
     try:
         gateway = Gateway(args.profile.resolve(), client=None if args.refresh else args.client)
     except Exception:
         sys.exit("Cannot read MCP Panel profile.")
     try:
         if args.refresh:
-            result = gateway.invoke("search_tools", {"server": args.refresh, "refresh": True})
+            handle = current_request.set(shutdown)
+            try:
+                result = gateway.invoke("search_tools", {"server": args.refresh, "refresh": True})
+            finally:
+                current_request.reset(handle)
+            if shutdown.cancelled:
+                return
             if result["isError"]:
                 sys.exit(result["content"][0]["text"])
             print(json.loads(result["content"][0]["text"])["total"], "tools indexed")
         else:
-            gateway.serve()
+            gateway.serve(shutdown)
     finally:
         gateway.close()
 

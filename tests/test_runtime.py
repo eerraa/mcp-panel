@@ -2,6 +2,7 @@ import io
 import json
 from pathlib import Path
 from queue import Queue
+import signal
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,7 @@ from scheduler import Scheduler
 
 
 class Runtime(unittest.TestCase):
+    launcher = [sys.executable, "-I", "-B", "-u", "gateway.py"]
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -27,9 +29,9 @@ class Runtime(unittest.TestCase):
     def store(self):
         save(self.path, {"mcpServers": self.servers})
 
-    def start(self, *options):
-        self.proc = subprocess.Popen([sys.executable, "-I", "-B", "-u", "gateway.py",
-                                      "--profile", self.path, *options], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    def start(self, *options, creationflags=0):
+        self.proc = subprocess.Popen([*self.launcher, "--profile", self.path, *options], stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, creationflags=creationflags)
         self.replies = Queue()
         def reader():
             for line in self.proc.stdout:
@@ -80,6 +82,41 @@ class Runtime(unittest.TestCase):
         self.assertEqual(r["id"], 4)
         self.assertFalse(r["result"]["isError"])
         self.assertEqual((self.folder/"one").read_text().splitlines(), ["start","wait","start","after"])
+
+    def check_shutdown(self, sig=None):
+        for cfg in self.servers.values():
+            cfg["args"].append("--record-eof")
+        self.store()
+        self.start(creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+        self.call(1, "idle")
+        self.assertEqual(self.replies.get(timeout=5)["id"], 1)
+        self.call(2, "pending", "two-server")
+        for _ in range(250):
+            log = self.folder/"two-server"
+            if log.exists() and "pending" in log.read_text():
+                break
+            time.sleep(.02)
+        else:
+            self.fail("Second server did not start")
+        if sig is None:
+            self.proc.stdin.close()
+        else:
+            self.proc.send_signal(sig)  # Keep stdin open to exercise an idle pipe read.
+        self.assertEqual(self.proc.wait(timeout=4), 0)
+        for name in self.servers:
+            self.assertEqual((self.folder/name).read_text().splitlines()[-1], "eof")
+
+    def test_eof_closes_idle_and_pending_servers(self):
+        self.check_shutdown()
+
+    def test_signal_closes_idle_and_pending_servers(self):
+        if sys.platform == "win32":
+            import ctypes
+            if not ctypes.windll.kernel32.GetConsoleCP():
+                self.skipTest("CTRL_BREAK_EVENT needs a shared Windows console")
+            self.check_shutdown(signal.CTRL_BREAK_EVENT)
+        else:
+            self.check_shutdown(signal.SIGTERM)
 
     def test_indexed_lanes_ignore_arguments_and_respect_cancellation(self):
         g = Gateway(self.path)

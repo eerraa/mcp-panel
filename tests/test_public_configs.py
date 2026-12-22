@@ -157,45 +157,53 @@ class Editing(unittest.TestCase):
     def current(self):
         return {c:load_profile(manage.profile(c))["demo"] for c in ("claude","codex","pi")}
 
-    @unittest.skipUnless(sys.platform=="win32","Windows panel")
-    def test_local_json_edit_and_compare_offline(self):
-        import tkinter as tk
+    def _api_server(self):
+        from http.client import HTTPConnection
         import local_ports
-        panel=runpy.run_path(str(Path(__file__).resolve().parents[1]/"panel.pyw"))
-        for app,client in panel["CLIENT_BY_APP"].items():
-            panel["FILES"][app]=manage.HOME/manage.CLIENTS[client]
-        root=tk.Tk()
-        self.addCleanup(root.destroy)
-        root.withdraw()
-        path=manage.HOME/"demo.json"
-        with patch.object(root,"after"),patch.object(panel["Panel"],"scan"), \
-             patch("tkinter.messagebox.showerror",side_effect=AssertionError):
-            gui=panel["Panel"](root)
-            edit=Editor(gui)
-            edit.kind.set("JSON")
-            edit.key.insert(0,"desktop")
-            edit.file.path.insert(0,str(path))
-            edit.file.mode.set("bearer")
-            edit.choices["codex"].set(True)
-            edit.choices["pi"].set(True)
-            cfg=edit.build()
-            self.assertEqual(cfg,{"connection_file":{"path":str(path),"port":"/port","token":"/token"}})
-            edit.submit()
-            self.assertFalse(path.exists())
-            edit=Editor(gui,"codex","desktop")
-            self.assertFalse(edit.dirty())
-            edit.file.source.set("url")
-            edit.file.pointer.delete(0,"end")
-            edit.file.pointer.insert(0,"/server/url")
-            edit.file.mode.set("header")
-            edit.submit()
-            row=gui.rows["desktop"]
-            self.assertEqual(row["sections"],[0,1])
-            self.assertNotIn(str(path),str(row["entries"]["Codex"]["dest"]))
-            path.write_text(json.dumps({"port":2345,"server":{"url":"http://localhost:1234/mcp"}}))
-            groups=local_ports.targets({"desktop":row},{})
-            self.assertEqual({local_ports.resolve_port(k[2]) for k in groups},{1234,2345})
-            self.assertEqual(load_profile(manage.profile("pi"))["desktop"],cfg)
+        import web_server
+        self.enterContext(patch.object(local_ports, "SETTINGS", manage.HOME / "ports.json"))
+        server = self.enterContext(web_server.create_server(0))
+        worker = threading.Thread(target=server.serve_forever, args=(.02,), daemon=True)
+        worker.start()
+        self.addCleanup(worker.join, 2)
+        self.addCleanup(server.shutdown)
+        def call(method, path, body=None):
+            headers = {}
+            payload = None
+            if body is not None:
+                payload = json.dumps(body).encode()
+                headers["Content-Type"] = "application/json"
+            conn = HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+            try:
+                conn.request(method, path, payload, headers)
+                resp = conn.getresponse()
+                data = json.loads(resp.read())
+                self.assertEqual(resp.status, 200, (method, path, data))
+                self.assertTrue(data["ok"])
+                return data
+            finally:
+                conn.close()
+        return call
+
+    def test_local_json_edit_and_compare_offline(self):
+        call = self._api_server()
+        path = manage.HOME / "demo.json"
+        cfg = {"connection_file": {"path": str(path), "port": "/port", "token": "/token"}}
+        call("POST", "/api/servers", {"name": "desktop", "kind": "json", "clients": ["codex", "pi"], "config": cfg})
+        self.assertFalse(path.exists())
+        call("PUT", "/api/servers/desktop", {
+            "kind": "json", "clients": ["codex"], "mode": "replace",
+            "config": {"connection_file": {"path": str(path), "url": "/server/url",
+                                           "token": "/token", "header": "X-Auth"}},
+        })
+        servers = {s["name"]: s for s in call("GET", "/api/state")["servers"]}
+        row = servers["desktop"]
+        self.assertEqual(row["diffSections"], ["general", "env"])
+        self.assertNotIn(str(path), str(row["entries"]["codex"]["dest"]))
+        path.write_text(json.dumps({"port": 2345, "server": {"url": "http://localhost:1234/mcp"}}))
+        refreshed = call("POST", "/api/ports/refresh")
+        self.assertEqual({item["port"] for item in refreshed["ports"]["items"]}, {1234, 2345})
+        self.assertEqual(load_profile(manage.profile("pi"))["desktop"], cfg)
 
     def test_sync_scoped_to_selected_options(self):
         old=self.current()
@@ -208,58 +216,30 @@ class Editing(unittest.TestCase):
             manage.sync_options("demo","claude",["pi"],["startup_timeout_sec"],old,updated)
         self.assertEqual(self.current()["claude"],old["claude"])
 
-    @unittest.skipUnless(sys.platform=="win32","Windows panel")
     def test_edit_masked_variable_preserves_other_fields_and_profiles(self):
-        import tkinter as tk
-        from tkinter import ttk
-        panel=runpy.run_path(str(Path(__file__).resolve().parents[1]/"panel.pyw"))
-        for app,client in panel["CLIENT_BY_APP"].items():
-            panel["FILES"][app]=manage.HOME/manage.CLIENTS[client]
-        root=tk.Tk()
-        self.addCleanup(root.destroy)
-        root.withdraw()
-        def widgets(parent):
-            for w in parent.winfo_children():
-                yield w
-                yield from widgets(w)
-        with patch.object(root,"after"),patch.object(panel["Panel"],"scan"), \
-             patch("tkinter.messagebox.showerror",side_effect=AssertionError):
-            gui=panel["Panel"](root)
-            gui.selected="demo"
-            self.assertEqual(gui.rows["demo"]["sections"],[1])
-            old=self.current()
-            edit=gui.edit_server("Codex")
-            self.assertEqual(edit.book.index(edit.book.select()),1)
-            self.assertEqual(edit.build(),old["codex"])
-            table=edit.local.table
-            self.assertNotIn("codex",str(table.item("0","values")))
-            table.selection_set("0")
-            form=edit.local.edit(True)
-            value=[w for w in widgets(form) if type(w) is ttk.Entry][-1]
-            self.assertTrue(value.cget("show"))
-            value.delete(0,"end")
-            value.insert(0,"D:/Custom Path")
-            next(w for w in widgets(form) if type(w) is ttk.Button and w.cget("text")==tr("Apply")).invoke()
-            self.assertEqual(self.current(),old)
-            edit.submit()
-            self.assertEqual(self.current(),dict(old,codex=dict(old["codex"],env={"DATA_DIR":"D:/Custom Path"})))
-            new=Editor(gui)
-            new.kind.set("HTTP")
-            new.destination.insert(0,"https://example.org/mcp")
-            new.remote.rows["Authorization"]=("Bearer","API_KEY")
-            self.assertEqual(new.build(),{"url":"https://example.org/mcp","bearer_token_env_var":"API_KEY"})
-            new.window.destroy()
-            edit=gui.edit_server("Codex")
-            edit.timeout.delete(0,"end")
-            edit.timeout.insert(0,"900")
-            sync=edit.sync()
-            before=self.current()
-            def click(kind,label):
-                next(w for w in widgets(sync) if type(w) is kind and w.cget("text")==label).invoke()
-            click(ttk.Checkbutton,"Pi")
-            click(ttk.Checkbutton,tr("Call timeout"))
-            click(ttk.Button,tr("Preview changes"))
-            self.assertEqual(self.current(),before)
-            click(ttk.Button,tr("Save & apply"))
-            for c in ("pi","codex"):before[c]["tool_timeout_sec"]=900
-            self.assertEqual(self.current(),before)
+        call = self._api_server()
+        servers = {s["name"]: s for s in call("GET", "/api/state")["servers"]}
+        row = servers["demo"]
+        self.assertEqual(row["diffSections"], ["env"])
+        self.assertNotIn("codex", str(row["entries"]["codex"]["notes"]))
+        self.assertNotIn("codex", row["explanation"])
+        old = self.current()
+        updated_codex = dict(row["entries"]["codex"]["config"], env={"DATA_DIR": "D:/Custom Path"})
+        call("PUT", "/api/servers/demo", {
+            "kind": "stdio", "clients": ["codex"], "mode": "replace", "config": updated_codex,
+        })
+        self.assertEqual(self.current(), dict(old, codex=dict(old["codex"], env={"DATA_DIR": "D:/Custom Path"})))
+        call("POST", "/api/servers", {
+            "name": "remote", "kind": "http", "clients": ["codex"],
+            "config": {"url": "https://example.org/mcp", "bearer_token_env_var": "API_KEY"},
+        })
+        self.assertEqual(load_profile(manage.profile("codex"))["remote"],
+                         {"url": "https://example.org/mcp", "bearer_token_env_var": "API_KEY"})
+        before = self.current()
+        call("PUT", "/api/servers/demo", {
+            "kind": "stdio", "clients": ["codex", "pi"], "mode": "patch_options",
+            "config": {"tool_timeout_sec": 900},
+        })
+        for c in ("pi", "codex"):
+            before[c]["tool_timeout_sec"] = 900
+        self.assertEqual(self.current(), before)

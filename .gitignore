@@ -7,6 +7,9 @@ __pycache__/
 profiles/
 backups/
 dist/
+/target/
+/data/
+/native-dist/
 .env
 *.bak
 .bridge-cache/
@@ -18,6 +21,7 @@ restore.json
 *.tmp
 build/
 *.spec
+!/mcp-panel.spec
 *.history
 *.bundle
 *.zip

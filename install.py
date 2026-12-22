@@ -15,6 +15,7 @@ from release_files import RESOURCES
 
 FILES = ("gateway.py", "configuration.py", "exposure.py", "local_ports.py", "scheduler.py", "transport.py", "approval.py", "editor.py", "manage.py", "operations.py",
          "discovery.py", "result_view.py", "recommendations.py", "connection_file.py", "panel.pyw", "ui_kit.py", "panel.ico",
+         "web_server.py", "web/index.html", "web/styles.css", "web/i18n.js", "web/app.js",
          "i18n.py", "translations.py", *RESOURCES, "measure.py", "oauth/package-lock.json", "oauth/package.json")
 DEST = Path.home()/".agents/bin/mcp-panel"
 

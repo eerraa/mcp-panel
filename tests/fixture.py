@@ -13,6 +13,12 @@ def record(value):
 
 
 record("start")
+if "--grandchild" in sys.argv:
+    import subprocess
+    # Deliberately keep the stdout handle open past this server's lifetime.
+    child = subprocess.Popen([sys.executable, "-I", "-B", "-c", "import time; time.sleep(15)"],
+                             stdin=subprocess.DEVNULL, stdout=sys.stdout, stderr=subprocess.DEVNULL)
+    counter.with_suffix(".pid").write_text(str(child.pid))
 if counter.with_suffix(".off").exists():
     sys.exit(1)
 for line in sys.stdin:
@@ -34,6 +40,8 @@ for line in sys.stdin:
     else:
         action = req["params"]["arguments"].get("action", "normal")
         record(action)
+        if action == "pending":
+            continue  # Leave the RPC outstanding while still accepting cancellation and EOF.
         if action == "wait":
             end = time.monotonic() + 8
             while not counter.with_suffix(".resume").exists() and time.monotonic() < end:
@@ -48,3 +56,5 @@ for line in sys.stdin:
         else:
             reply["result"] = {"content": [{"type": "text", "text": action}], "isError": action == "error"}
     print(json.dumps(reply), flush=True)
+if "--record-eof" in sys.argv:
+    record("eof")

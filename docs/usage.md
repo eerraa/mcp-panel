@@ -10,74 +10,72 @@ Use **Add server** to [register a new server](configuration.md#choose-a-connecti
 
 | Goal | Action |
 | --- | --- |
-| Give another agent access to a server | **Assign agents** copies the selected entry to a new profile. |
-| Match a timeout on two existing entries | **Edit → Apply to other agents** copies only the fields you select. |
-| See why one agent behaves differently | Open **Differences**, select the server and click the highlighted tab on the agent card. |
-| Pause a server without losing its settings | **Manage → Turn off** in that agent's profile. |
+| Give another agent access | Select it under **Agents** and click **Apply assignment**. |
+| Match a timeout on two entries | Use **Edit common settings** and select just the two targets. |
+| Compare agents | Choose **Differences** and select the server. |
+| Pause one entry | Turn it off under **Settings by agent**. |
 
 ## Differences
 
-The **Differences** view lists servers whose basics, environment, run options, or tools and permissions differ between agents. The same config letter means the compared items match. In an agent card, click a differing item under **Edit here** to open that tab. Variable values, raw headers and arguments are not shown, and logins are not checked.
+The **Differences** filter shows servers with different connections, environments, run options or permissions. Letters in **Settings by agent** group entries with matching comparison fields. The panel does not test logins during comparison. An explicit value and an implicit default can have different letters.
 
-In the [example screenshot](../panel-example.png), select **filesystem → Codex → Run options**. Set **Call timeout (s)** to `120`. Choose **Apply to other agents**, select **Antigravity** and only **Call timeout**, then **Preview changes → Save & apply**. Check that both entries now show the same timeout. An explicit value and a default may still compare differently.
+In the [example](../panel-example.png), select **filesystem → Edit common settings**. Keep **Unify only the options I change** selected. Under **Apply to**, select only Codex and Antigravity. Set **Call timeout** to `120`, click **Save** and check the values again. The commands, environment variables and permissions stay unchanged.
 
 ## Assign agents
 
-Use **Assign agents** in the details panel, or **＋ Add** on a row where an agent has no entry.
+Select a server. If copies differ, first choose the source under **Settings**, for example **Codex only**. Save any edits before changing assignments.
 
-- Agents you add copy the selected source's connection, permissions, enabled state and shared OAuth account.
-- Unchecking an agent and confirming deletes the server from that profile. To pause it instead, use **Manage → Turn off**.
-- Other agents keep their own settings and permissions. Each profile keeps its own tool list.
+- Under **Agents**, select the new agents and keep existing ones selected. Review the additions and removals, then click **Apply assignment**.
+- Each new copy inherits the source connection, permissions, on/off state and shared OAuth account. An existing copy keeps its settings.
+- Deselecting an agent removes the server from that profile. To pause it, use its switch instead.
+- Click **Refresh all tools** to populate the new catalogs and reconnect MCP in the affected agents.
 
 ## Manage a server
 
-Select a row and click **Manage** next to an agent.
+Select a row in **Servers** to open its details.
 
-| Action | What it does |
+| Action | Effect |
 |---|---|
-| **Connect & refresh** | Connects to the server and saves its allowed tools. Reconnect MCP in the agent afterwards. |
-| Turn on / Turn off | Takes effect on the next request. |
-| Edit | Opens the editor (see below). |
-| Copy to other agents | Copies environment, arguments, permissions and OAuth account to profiles that do not have the server. |
-| Edit → Delete from profile | Removes the server from this profile only. |
-| Recent status | Time and result type of the last 12 events for the current config. Arguments, responses and secrets are not recorded. Concurrent writes from several processes can drop entries. |
-| Shared OAuth | See [Shared OAuth](configuration.md#shared-oauth). |
+| **Refresh all tools** | Connects to enabled copies and saves their tool lists. Reconnect MCP afterwards. |
+| Top switch | Turns all managed copies on or off. The switches under **Settings by agent** control individual copies. |
+| **Tools** | Shows the selected agent’s cached list and policy badges. Switch agents to compare approval requirements. |
+| **… → Delete server…** | Removes the entry from the selected profiles. |
+| **Recent history** | Shows the last 12 event times and outcomes for the current configuration. Arguments, responses and secrets are excluded. |
+| **Shared OAuth sign-in** | Shows the login state and [which profiles share it](configuration.md#shared-oauth). |
 
-**Profile location** opens the profile so you can edit the JSON directly. **File location** opens the config file of a server registered directly in an agent. Those servers are read-only in the panel.
+In **Agents**, use **Panel profile** to locate the profile or **Config file** to locate the agent’s settings. Direct entries are read-only in the panel.
 
 ## Edit a server
 
-The editor has four tabs. A tab with a difference from other agents is marked with ●, and **Edit** opens the first such tab.
+Choose one agent or **Edit common settings**. When copies differ, the default mode changes only the options you edit. **Make all selected agents identical** also copies the base agent’s connection and permissions. Review **Apply to** before saving. Each copy keeps its own on/off state.
 
-- **General** — command, arguments and description. Use `npx`, `uvx`, `docker`, `python` or an executable path. Arguments are a JSON array of strings, for example `["mcp-server-time", "--local-timezone=Asia/Seoul"]` with `uvx`. Leaving command, URL or arguments empty keeps the current value. Enter `[]` to clear all arguments.
-- **Environment variables** (or [Authentication](configuration.md#local-json-connections) for local JSON) — values passed to a stdio server. Use the folder picker for paths. Typed values are masked on screen but stored in plain text in the profile, so put secrets in system environment variables and enter only the variable name. You can map a different variable name. For HTTP servers, enter an environment variable per header or a Bearer token variable; `Bearer ` is added for you. The values must be present in the gateway's environment.
-- **Run options** — enabled state, start and call timeouts (defaults 10 and 120 seconds) and the stdio working folder. Give servers that install packages on first start a longer start timeout.
-- **Tools & permissions** — see [Permissions and approval](configuration.md#permissions-and-approval).
+- **Executable** and **Arguments** specify the stdio program and one argument per row. For example, with `uvx`, enter `mcp-server-time` and `--local-timezone=Asia/Seoul` on separate rows. **Edit as JSON array** accepts `["mcp-server-time", "--local-timezone=Asia/Seoul"]`.
+- **Environment variables** can reference system variables. Direct values are stored as plain text in the profile. Keep secrets in environment variables and enter only their names. For HTTP, choose a variable per header or a Bearer token variable. See also [local JSON](configuration.md#local-json-connections).
+- **Run options** includes the working folder and timeouts in seconds. Startup defaults to 10 and calls to 120. Fractional values over 0 and up to 86,400 are allowed.
+- **Tools & permissions** controls [allowed tools and approval](configuration.md#permissions-and-approval).
 
-**Apply to other agents** saves this edit and copies only the items you choose — timeouts, enabled state, allow and block lists, per-call approval, read-only list — to servers with the same name and transport. Preview the changes per agent, then click **Save & apply**. Command, paths, environment, authentication and pinned tools on the targets are kept. Applying an unset value can remove a limit on the target.
-
-After changing connection details, run **Manage → Connect & refresh** and reconnect MCP.
+**Save** checks the selected copies together. If another editor changed a target, review your draft, discard it and reopen the latest settings. Use **Save & refresh tools** after changing connection details, then reconnect MCP.
 
 ## Local ports
 
-For active local HTTP/HTTPS, local JSON and loopback SSE entries, the panel checks Windows TCP listening state every 30 seconds. Click the indicator at the bottom right to see server, address, state and agents. Rows with the same name and address are merged. If there is nothing to show, the indicator disappears. No requests are sent and no MCP servers are started.
+**Local Ports** reads Windows TCP listener status for enabled loopback HTTP, HTTPS, SSE and local JSON connections. **Check again now** updates the list without starting servers or sending requests. An open port alone does not verify MCP or authentication.
 
-STDIO servers often have no port. To show one, use **Connect agents → Local ports**, pick a server name, and enter a port or a local JSON file (up to 64 KiB) with an integer top-level `port`. The file is read every time. Save an empty value to remove it. The mapping is stored only in your `~/.agents/mcp-panel/local-ports.json`.
+Under **STDIO port mapping**, enter a port or a local JSON file up to 64 KiB with an integer top-level `port`. Save an empty value to remove the mapping. Rust stores it in `data/local-ports.json` inside the installation. The Python edition uses `~/.agents/mcp-panel/local-ports.json`.
 
 ## Usage
 
-**Stats → Usage** shows, per profile for today, the last 7 days or the last 30 days. It reports call attempts, successes, tool errors, unknown results, average response time and JSON response size.
+**Usage & Pins → Calls** shows totals by profile for today, the last 7 days or the last 30 days. It reports call attempts, successes, tool errors, unknown results, average response time and JSON response size.
 
 - Searches, connection failures and rejected approvals are not counted as attempts. A call whose response was not confirmed counts as unknown.
 - Average time runs from the start of the downstream call to its response or exception.
 - Successful stdio searches and describes are counted separately. Searches without a server appear as (All).
 - Saved KiB is the original result size minus the filtered or paged result size. Model tokens and charges are not included.
 
-Statistics are stored per profile as SQLite files in `.panel-cache` next to the profile, by server name and local date. Changing a server's config keeps the same totals if the name is unchanged. Rows older than 30 days are removed on the next write. If saving fails, the call result is still returned and statistics may be missing. Recording starts after each client starts the new gateway.
+Each profile has a SQLite database in `data/usage/` in the Rust edition or `.panel-cache` next to the profile in the Python edition. Totals are grouped by server name and local date. Changing a server's config keeps the same totals if the name is unchanged. Rows older than 30 days are removed on the next write. If saving fails, the call result is still returned and statistics may be missing. Recording starts after each client starts the new gateway.
 
 ## Pins
 
-Shared tools mode only. In **Stats → Pin suggestions**, choose a profile and 7 or 30 days. Select a suggestion and confirm **Pin** to change only that profile's `pinned_tools`. It takes effect after the client reconnects MCP. Undo it on the same screen with **Unpin**, or manage pins by hand in **Manage → Edit**.
+In shared tools mode, open **Usage & Pins → Pin suggestions** and choose a profile and 7 or 30 days. **Pin** changes that profile’s `pinned_tools` and takes effect when the agent reconnects MCP. Use **Unpin** to undo it, or edit the list in **Tools & permissions**.
 
 A tool is suggested when all of these hold. Nothing changes until you apply it.
 
@@ -92,17 +90,12 @@ Pinned names must use letters, digits, underscores and hyphens, at most 48 chara
 
 ## Main window
 
-Each row is a server and each column is an agent. Under each column title you can see the agent's exposure mode and how many servers it has. Select a row to see the details panel for that server.
+Each row represents one server. The columns show the agents, tool count and actions. Select a row for details. Use **Agents** to check tool exposure and the sidebar to [change the language](start.md).
 
 | Key | Action |
 |---|---|
-| Ctrl+1 to Ctrl+4 | Switch between All, **Differences**, Partial, Disabled |
-| Ctrl+F / Esc | Search by server name, host or transport / clear search |
-| F5 | Refresh |
-| Ctrl+N / Ctrl+I | **Add server** / import JSON or TOML |
-| Enter or double-click | Edit the selected server (Ctrl+S saves in the editor) |
-| Right-click | Server menu for that row |
-
-When the window is narrow, the details panel moves below the list. Click an agent name in the table header to see its connection and exposure mode. **Help** in the menu bar lists the basic steps and shortcuts.
-
-If a dialog is open when you change [the interface language](start.md), the change takes effect the next time you start the app.
+| Ctrl+K or / | Search servers. Press Enter for the first result. |
+| N | Open **Add server** when outside a text field. |
+| Ctrl+Enter | Submit the active dialog or save the current editor. |
+| Ctrl+S | Save while editing a server. |
+| Esc | Clear search, close a menu or leave the current dialog. |

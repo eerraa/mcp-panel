@@ -1,0 +1,19 @@
+[package]
+name = "panel-core"
+edition.workspace = true
+version.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+url.workspace = true
+regex.workspace = true
+chrono.workspace = true
+tempfile.workspace = true
+rusqlite = { version = "0.38", features = ["bundled", "backup"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true

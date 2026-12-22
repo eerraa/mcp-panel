@@ -10,22 +10,22 @@ A profile records the servers, connection details and permissions for one agent.
 
 Choose **Add server**, select the agents and give the server a unique name in each profile.
 
-- **Enter a command or URL.** A stdio executable with a JSON array of arguments, or an HTTPS or loopback HTTP URL with headers mapped from environment variables.
-- **Local JSON connection.** Read a changing HTTP address and optional credentials from the service's own file.
-- **OAuth sign-in server.** An HTTPS MCP URL using Streamable HTTP or SSE. See [Shared OAuth](#shared-oauth).
-- **Import JSON · TOML sample.** Paste a trusted example or open a file. Supports `mcpServers`, `servers`, `mcp_servers`, `mcp`, and a single JSON server with `name`. You pick one server and it is added turned off. Nothing is installed or run, and the source file is not changed. Arguments are copied as-is, so read the original first.
+- **Local (STDIO)** runs an executable with arguments. **Remote URL (HTTP)** uses HTTPS or loopback HTTP, with optional headers mapped from environment variables.
+- **Local JSON** reads a changing address and optional credentials from the service’s file.
+- **OAuth sign-in** supports Streamable HTTP or SSE over HTTPS. See [Shared OAuth](#shared-oauth).
+- **Paste JSON · TOML** accepts a trusted example or a local file. It recognizes `mcpServers`, `servers`, `mcp_servers`, `mcp` and single JSON entries with a `name`. Review the source arguments and select one or more entries in the preview. The source file stays unchanged.
 
-The importer recognizes `${VAR}`, `${env:VAR}` and `{env:VAR}` in environment variables and headers, Bearer headers, and Codex's `bearer_token_env_var`. It skips entries containing literal environment or header values, interactive host inputs such as `${input:...}`, URL query strings and unsupported options. Review those entries and add them manually.
+Imports recognize `${VAR}`, `${env:VAR}` and `{env:VAR}` references in environment variables and headers, Bearer headers and Codex’s `bearer_token_env_var`. The importer skips entries with literal environment values or headers, interactive prompts, URL queries or unsupported options. Review these entries manually.
 
-For an imported server, review its settings and select **Manage → Turn on** first. Save a tool list in each profile with **Connect & refresh**, then reconnect MCP in the agent.
+New imports are off by default. Selecting **Turn on and load tool lists after adding** runs the selected servers immediately after saving. Otherwise, review the settings, switch on the server, click **Refresh all tools** and reconnect MCP.
 
 ## Local JSON connections
 
-Choose **Add server → Local JSON connection** for a local Streamable HTTP service. Give it a name and select the agents. Use a trusted local UTF-8 JSON file of up to 64 KiB. You can enter the absolute path while the service is off. For safety, importing a sample cannot select a local connection file.
+Choose **Add server → Local JSON** for a local Streamable HTTP service. Give it a name and select the agents. Use a trusted local UTF-8 JSON file of up to 64 KiB. You can enter the absolute path while the service is off. For safety, importing a sample cannot select a local connection file.
 
-1. In **General**, select **Port field** and enter a JSON pointer such as `/runtime/port`. The gateway uses `http://127.0.0.1` with that port and the path you enter (default `/mcp`). Alternatively, choose **Full URL field** and enter a pointer such as `/server/url`. Only HTTP or HTTPS on `127.0.0.1`, `localhost` or `[::1]` is supported. Omit user info, queries and fragments.
+1. Under **Address in the file**, select **Port field** and enter a JSON pointer such as `/runtime/port`. The gateway uses `http://127.0.0.1` with that port and the path you enter (default `/mcp`). Alternatively, choose **URL field** and enter a pointer such as `/server/url`. Only HTTP or HTTPS on `127.0.0.1`, `localhost` or `[::1]` is supported. Omit user info, queries and fragments.
 2. Under **Authentication**, choose no authentication, Bearer or a custom header. For either authenticated mode, enter a pointer such as `/auth/key`. A custom header such as `X-API-Key` gets the raw value. Never paste the token. Use `~1` for a slash and `~0` for a tilde in a field name.
-3. Save, start the service and **Connect & refresh**. The gateway checks the file before sending requests and starts a new session when the address or token changes. It never replays a tool call. If the file changes during approval, refresh the list and review the action again.
+3. Save, start the service and **Refresh all tools**. The gateway checks the file before sending requests and starts a new session when the address or token changes. It never replays a tool call. If the file changes during approval, refresh the list and review the action again.
 
 Example profile entry for a service that publishes a port and a Bearer token in nested fields
 
@@ -33,24 +33,24 @@ Example profile entry for a service that publishes a port and a Bearer token in 
 {"connection_file":{"path":"C:/ProgramData/Example/service.json","port":"/runtime/port","token":"/auth/key"}}
 ~~~
 
-For AppSandbox, choose `C:\ProgramData\AppSandbox\host.json`, **Full URL field** `/mcpEndpoint` and **Bearer** `/token`. This replaces the v0.0.3 `--appsandbox` command. When upgrading, record any custom permissions and timeouts, replace the old stdio entry with this connection and restore those settings. Keep the agent's gateway registration.
+For AppSandbox, choose `C:\ProgramData\AppSandbox\host.json`, **URL field** `/mcpEndpoint` and **Bearer** `/token`. This replaces the v0.0.3 `--appsandbox` command. When upgrading, record any custom permissions and timeouts, replace the old stdio entry with this connection and restore those settings. Keep the agent's gateway registration.
 
 ## Shared OAuth
 
-1. **Add server → OAuth sign-in server**: enter a name and HTTPS MCP URL, choose Streamable HTTP or SSE, and select the agents that share the account.
-2. Click **Add to profiles**.
-3. In any of those agents, run **Manage → Connect & refresh** and approve in the browser.
+1. Choose **Add server → OAuth sign-in**, enter a name and HTTPS MCP URL, choose Streamable HTTP or SSE and select the agents that share the account.
+2. Click **Add OAuth server**.
+3. Click **Refresh all tools** and approve the sign-in in your browser.
 
 Select only agents that should have that account's permissions from the start. If the server name list changed, reconnect the existing agents.
 
 All profiles use the same local OAuth store for the same provider name, including after a new login or re-approval. Context7 OAuth is independent of the Codex model login. The pinned [mcp-remote](https://github.com/punkpeye/mcp-remote) version handles token refresh and browser approval. Servers that require client pre-registration may need extra setup.
 
-**Manage → Shared OAuth** shows which profiles share the login and whether a login file exists. A file existing does not mean the login is valid.
+**Shared OAuth sign-in** shows which profiles share the login and whether a login file exists. A file existing does not mean the login is valid.
 
 - **Sign in again** signs in to a separate folder, checks the tool list and login file, then switches all shared profiles together. Disabled states and per-profile permissions are kept. If a profile changes during the process, the switch stops.
-- **Turn off all** disables the server in every linked profile.
+- **Turn off everywhere** disables the server in every linked profile.
 
-Both actions keep the previous login file and the provider's approval. To give another profile the existing account, use **Manage → Copy to other agents**.
+Both actions keep the previous login file and the provider's approval. To give another profile the existing account, use **Apply assignment**.
 
 To revoke access, disconnect the app in the provider's account. Turning a server off blocks later requests from that profile only. Other profiles and the provider approval are unaffected.
 
@@ -74,7 +74,7 @@ The reviewed reads include AppSandbox `api_version`, Fusion `fusion_mcp_read`, B
 
 ## Choose how tools are exposed
 
-Each agent sees its tools in one of two ways. Choose the mode for Codex and Antigravity in **Connect agents**, save, and reconnect MCP in that agent.
+Each agent sees its tools in one of two ways. Choose the mode for Codex and Antigravity in **Agents → Tool exposure**, then reconnect MCP in that agent.
 
 | Client | Recommended mode | How it works |
 |---|---|---|
@@ -86,7 +86,7 @@ Use **Shared tools** for Codex if your Codex environment does not support tool s
 
 ## Other clients
 
-**Connect agents → Config for other clients** checks for the default user config files of Cursor, Windsurf, VS Code, VS Code Insiders, Claude Desktop and Gemini CLI, and shows a config snippet that connects an existing profile. Finding a file does not mean the client is installed or verified to work. MCP Panel does not edit these files. Merge the snippet yourself only if you want that client to share the profile.
+**Agents → Settings for other clients** checks for the default user config files of Cursor, Windsurf, VS Code, VS Code Insiders, Claude Desktop and Gemini CLI, and shows a config snippet that connects an existing profile. Finding a file does not mean the client is installed or verified to work. MCP Panel does not edit these files. Merge the snippet yourself only if you want that client to share the profile.
 
 ### Register the gateway manually
 
@@ -115,27 +115,57 @@ A profile is a trusted execution configuration with an `mcpServers` object.
 - **HTTP** · `url`. Remote addresses must use HTTPS. Loopback addresses may use HTTP. Map header names to environment variable names in `env_http_headers`, or use `bearer_token_env_var`. Do not put secret values in the profile.
 - **Common fields** · `enabled`, `description`, `startup_timeout_sec`, `tool_timeout_sec`, `enabled_tools`, `disabled_tools`, `confirm_tools`, `read_tools`, `pinned_tools`. See [Permissions and approval](#permissions-and-approval).
 
-The gateway supports per-request JSON responses and SSE responses over Streamable HTTP. For an SSE-only HTTPS server, use **Add server → OAuth sign-in server → SSE**, which goes through the bundled adapter. Resources, prompts and server-initiated sampling are not relayed.
+The gateway supports per-request JSON responses and SSE responses over Streamable HTTP. For an SSE-only HTTPS server, use **Add server → OAuth sign-in → SSE only**, which goes through the bundled adapter. Resources, prompts and server-initiated sampling are not relayed.
 
-## Files in your user folder
+## Files in the portable folder
 
-| Path under your home folder | Contents |
+The Rust executables resolve the following paths from their own folder, independent of the working directory. The installation must be writable. If storage is unavailable, the panel reports a failure and does not redirect writes to the user profile.
+
+| Relative path | Contents |
 |---|---|
-| `.agents/bin/mcp-panel` | Source install code and optional OAuth modules |
-| `.agents/mcp-panel/profiles/<client>.json` | Profiles for claude, codex, pi and antigravity |
-| `.agents/mcp-panel/profiles/.panel-cache` | Tool lists per profile path and server config, and usage statistics. Request arguments and results are not stored. |
-| `.agents/mcp-panel/auth/<server>` | OAuth login data for that server |
-| `.agents/mcp-panel/language.txt` | Display language preference (System, English or Korean) |
-| `.agents/mcp-panel/local-ports.json` | Your STDIO port display settings |
+| `data/profiles/<client>.json` | The claude, codex, pi and antigravity profiles |
+| `data/auth/<scope>/` | Shared OAuth login files. Managed adapter paths start with `@mcp-panel/` and resolve at launch. |
+| `data/cache/` | One current catalog and up to 12 recent status entries per server and profile |
+| `data/usage/` | SQLite daily totals and optional token estimates. Tool arguments and results are excluded. |
+| `data/language.txt`, `data/local-ports.json` | Language preference and STDIO port display settings |
+| `data/migration.json` | Original registration paths and comparison hashes for recovery after an import |
 
-Treat the profiles and `auth` folders as private to your Windows user. Keep it out of sharing, sync and Git.
+A newly created `data/` on NTFS grants access to the current Windows account, administrators and SYSTEM. Use a trusted installation folder. Keep profiles, authentication data and backups out of shared drives, sync and Git. The four agents still use their own settings files. Moving the app cannot move Windows, browser or external server caches. A manually supplied profile outside the portable layout uses `.panel-cache` next to that profile.
+
+The previous Python ZIP and source installation use `~/.agents/mcp-panel/` for profiles, login data and preferences, with `profiles/.panel-cache/` for catalogs and statistics. The Python installer keeps code in `~/.agents/bin/mcp-panel/`.
 
 ## Update the Windows ZIP
 
-Close the panel and end active gateway connections before replacing files. Verify the [new ZIP](start.md) and extract it in full. Keep the same folder path or reconnect agents to register the new path. Check any OAuth entries that still refer to a previous folder. For source installs, use [the source installer](development.md#install-from-source-and-update).
+Close the panel and finish active agent sessions before a planned update. Back up the installation and the affected agent settings privately. Check the [new ZIP](start.md). For a Rust update, keep the existing `data/` and replace the program files and complete `oauth/` directory. Never overwrite `data/` with a blank directory.
+
+### First migration from the Windows Python ZIP
+
+Extract the native edition to its permanent location. Leave the old home folder intact. Run this in PowerShell in the new installation directory before creating new profiles.
+
+~~~powershell
+& '.\MCP Panel.exe' --migrate --dry-run 2>&1 | Out-Host
+~~~
+
+Check the profile, registration and login counts. If the paths and counts are correct, run the import once.
+
+~~~powershell
+& '.\MCP Panel.exe' --migrate 2>&1 | Out-Host
+~~~
+
+The import copies supported profiles, current catalogs, recent events, usage and referenced login stores. It updates managed agent entries while retaining unrelated settings and custom options. A nonempty destination, conflicting registrations or linked source files can stop the import. Existing sessions keep using their original profile until they reconnect. The original home data stays available for recovery. Changes to the two copies do not sync.
+
+### Move or recover
+
+Run these options with `MCP Panel.exe` in the same way. Check the output with `--dry-run` first, then omit it to save.
+
+- **`--relink`** updates managed Rust registrations after moving the full folder, including `data/`. Check manually entered server paths separately.
+- **`--resume-migration`** completes outstanding registrations if the data was installed but registration updates were interrupted. It checks for edits since the import.
+- **`--restore-registrations`** restores the recorded Python registrations. Use it before restoring the old executables and their matching runtime at the original location. This operation leaves both data copies in place. If an agent entry has changed independently, review it first.
+
+For Python source installations, use [the source installer](development.md#install-from-source-and-update).
 
 ## Disconnect and remove
 
-**Connect agents → Disconnect** removes only that agent's `mcp-panel` entry. Profiles, tool lists and OAuth logins are kept. Reconnect MCP in the agent to apply it. If you hand-edited the Codex TOML block and its format differs, MCP Panel stops instead of changing it. Edit the file yourself.
+**Agents → Disconnect** removes only that agent's `mcp-panel` entry. Profiles, tool lists and OAuth logins are kept. Reconnect MCP in the agent to apply it. If you hand-edited the Codex TOML block and its format differs, MCP Panel stops instead of changing it. Edit the file yourself.
 
-Disconnect all agents using this installation. For a source install, run `python -I -B install.py --remove`. It removes only unmodified installed files and keeps profiles, login data, npm modules and shortcuts. For the ZIP, delete the extracted folder.
+Disconnect all agents using this installation. For a source install, run `python -I -B install.py --remove`. It removes only unmodified installed files and keeps profiles, login data, npm modules and shortcuts. Before removing an extracted ZIP folder, back up any `data/` you want to keep. Deleting the folder also removes the portable profiles and logins.

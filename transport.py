@@ -15,7 +15,7 @@ import connection_file
 
 LIMIT = 64 * 1024 * 1024
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
-VERSION = "0.0.4"
+VERSION = "0.0.5"
 
 
 def encode(value):

@@ -1,0 +1,30 @@
+[package]
+name = "mcp-panel"
+edition.workspace = true
+version.workspace = true
+rust-version.workspace = true
+license.workspace = true
+build = "../resources.rs"
+
+[dependencies]
+panel-core.workspace = true
+panel-gateway.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+regex.workspace = true
+url.workspace = true
+chrono.workspace = true
+tempfile.workspace = true
+uuid.workspace = true
+axum = "0.8"
+toml = { version = "1", features = ["preserve_order"] }
+percent-encoding = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[build-dependencies]
+winresource.workspace = true

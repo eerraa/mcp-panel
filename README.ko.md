@@ -6,7 +6,9 @@
 
 서버를 한 번 등록하고 사용할 에이전트를 선택합니다. 문서 검색 계정은 네 에이전트가 공유하고, 파일 수정 도구는 한 에이전트에만 허용할 수 있습니다. 에이전트별 설정은 한 화면에서 비교하고 필요한 항목만 변경합니다.
 
-**[Windows x64 다운로드 · v0.0.4](https://github.com/eerraa/mcp-panel/releases/download/v0.0.4/mcp-panel-0.0.4-windows-x64.zip)** · [시작하기](docs/start.ko.md) · [사용법](docs/usage.ko.md) · [릴리스 노트와 SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.4)
+**[Windows x64 다운로드 · v0.0.5](https://github.com/eerraa/mcp-panel/releases/download/v0.0.5/mcp-panel-0.0.5-windows-x64.zip)** · [시작하기](docs/start.ko.md) · [사용법](docs/usage.ko.md) · [릴리스 노트와 SHA-256](https://github.com/eerraa/mcp-panel/releases/tag/v0.0.5)
+
+**기존 Python ZIP을 사용 중이라면** 에이전트를 연결하기 전에 [프로필과 로그인 자료를 이전](docs/configuration.ko.md#windows-배포본-업데이트)하세요. 새 Rust 실행 파일은 설치 폴더에서 직접 실행하므로 게이트웨이를 강제 종료해도 `_MEI` 폴더가 남지 않습니다. 개인 자료가 담긴 `data/` 폴더는 공유하지 마세요.
 
 ## 같은 파일 작업인데 왜 에이전트마다 결과가 다를까요?
 
@@ -16,7 +18,7 @@ Claude Code에서는 끝까지 실행되는 작업이 Codex에서는 1분 만에
 
 위 예시에서 Claude Code와 Pi는 **구성 A**(120초), Codex와 Antigravity는 **구성 B**(60초)를 사용합니다.
 
-Codex 카드의 **실행 옵션**에서 호출 제한 시간을 늘립니다. Antigravity에도 같은 값을 쓰려면 [호출 제한만 선택해 적용](docs/usage.ko.md#설정-차이)합니다. 저장 전에 변경 내용을 확인할 수 있고, 각 에이전트의 실행 명령과 환경 변수, 권한은 그대로 유지됩니다.
+**공통 설정 편집**에서 Codex와 Antigravity를 선택하고 [호출 제한 시간만 변경](docs/usage.ko.md#설정-차이)합니다. 각 에이전트의 실행 명령과 환경 변수, 권한은 그대로 유지됩니다.
 
 ## 에이전트마다 게이트웨이 하나로 연결합니다
 

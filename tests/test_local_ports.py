@@ -107,29 +107,35 @@ class LocalPorts(unittest.TestCase):
                 listener.listen()
                 self.assertEqual(ports.listeners({port}) & {(host,port)}, {(host,port)})
 
-    @unittest.skipUnless(sys.platform=="win32","Windows panel")
     def test_port_editor_round_trip(self):
-        import tkinter as tk
-        from tkinter import ttk
-        root=tk.Tk()
-        root.withdraw()
-        self.addCleanup(root.destroy)
-        rows={"sample":{"entries":{"A":normalize({"command":"test"})}}}
-        ui=panel["Panel"].__new__(panel["Panel"])
-        ui.root,ui.scale,ui.fonts,ui.rows,ui.selected=root,1,{},rows,None
-        ui.port_groups,ui.port_state={},{}
-        with patch.object(ui,"refresh"), patch("tkinter.messagebox.showerror",side_effect=AssertionError):
-            for value in ("3456",""):
-                win=ui.port_dialog()
-                box,=win.winfo_children()
-                row=box.winfo_children()[-1]
-                field,=[w for w in row.winfo_children() if type(w) is ttk.Entry]
-                field.delete(0,"end")
-                field.insert(0,value)
-                row.winfo_children()[-1].invoke()
-                ui.port_groups=ports.targets(rows,ports.load_settings())
-                self.assertEqual(bool(ui.port_groups),bool(value))
-        self.assertEqual(ports.load_settings(),{})
+        from http.client import HTTPConnection
+        import threading
+        import manage
+        import web_server
+
+        self.enterContext(patch.object(manage, "HOME", self.folder))
+        self.enterContext(patch.object(manage, "DATA", self.folder / "data"))
+        manage.set_connected("pi", True)
+        manage.edit_profiles("sample", ["pi"], {"command": "test"})
+        server = self.enterContext(web_server.create_server(0))
+        worker = threading.Thread(target=server.serve_forever, args=(.02,), daemon=True)
+        worker.start()
+        self.addCleanup(worker.join, 2)
+        self.addCleanup(server.shutdown)
+        for value in ("3456", ""):
+            conn = HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+            try:
+                conn.request("PUT", "/api/ports/mapping",
+                             json.dumps({"name": "sample", "value": value}).encode(),
+                             {"Content-Type": "application/json"})
+                resp = conn.getresponse()
+                data = json.loads(resp.read())
+                self.assertEqual(resp.status, 200, data)
+                self.assertTrue(data["ok"])
+                self.assertEqual(bool(data["ports"]["items"]), bool(value))
+            finally:
+                conn.close()
+        self.assertEqual(ports.load_settings(), {})
 
     def test_path_explanation_hides_values(self):
         items=[normalize({"command":"app","env":{"DATA_DIR":path}})

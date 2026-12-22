@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>MCP Panel</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F262A'/%3E%3Cpath d='M9 22V10l7 7 7-7v12' fill='none' stroke='%2334D1B4' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="app" id="app">
+    <nav class="sidebar" id="sidebar" aria-label="Main"></nav>
+    <main class="main" id="main" tabindex="-1">
+      <div class="boot" id="boot">
+        <div class="boot-mark" aria-hidden="true"></div>
+        <p>MCP Panel</p>
+      </div>
+    </main>
+  </div>
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="drawer" id="drawer" aria-hidden="true" role="dialog" aria-modal="false"></aside>
+  <div class="modal-layer" id="modal-layer" hidden></div>
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+  <noscript>MCP Panel needs JavaScript enabled.</noscript>
+</body>
+</html>

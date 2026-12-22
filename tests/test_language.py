@@ -1,14 +1,14 @@
 """Language choice, catalog completeness and editor data independence."""
 import ast
-from collections import Counter
-from pathlib import Path
-import runpy
-from string import Formatter
 import tempfile
 import unittest
+from collections import Counter
+from pathlib import Path
+from string import Formatter
 from unittest.mock import patch
 
 import i18n
+import web_server
 from translations import KOREAN
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +20,7 @@ class Language(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         setting = Path(folder.name) / "data/language.txt"
         self.enterContext(patch.object(i18n, "PREFERENCE", setting))
+        self.enterContext(patch.object(i18n, "LANGUAGE", "en"))
 
     def test_display_language_and_fallback(self):
         with patch.object(i18n.ctypes, "windll", create=True) as windows:
@@ -52,38 +53,29 @@ class Language(unittest.TestCase):
         for english, korean in KOREAN.items():
             self.assertTrue(english.strip() and korean.strip())
             self.assertEqual(placeholders(english), placeholders(korean), english)
-        for file in ("panel.pyw", "editor.py", "approval.py", "configuration.py", "local_ports.py"):
+        for file in ("panel.pyw", "web_server.py", "editor.py", "approval.py", "configuration.py", "local_ports.py"):
             for node in ast.walk(ast.parse((ROOT/file).read_text("utf-8"))):
                 if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
                         and node.func.id == "tr" and isinstance(node.args[0], ast.Constant)):
                     self.assertTrue(node.args[0].value in KOREAN, (file, node.lineno, node.args[0].value))
 
     def test_translated_ui_does_not_interpret_user_values(self):
-        from editor import Bindings
+        cfg = {"command": "Connect agents", "env": {"A": "Connect agents"}, "env_from": {"B": "A"}}
         for language, caption in (("en", "Connect agents"), ("ko", "에이전트 연결")):
             with patch.object(i18n, "LANGUAGE", language):
                 self.assertEqual(i18n.tr("Connect agents"), caption)
-                binding = object.__new__(Bindings)
-                binding.http = False
-                binding.rows = {"A": ("Direct value", "Connect agents"),
-                                "B": ("Environment variables", "A")}
-                self.assertEqual(binding.settings(), {"env": {"A":"Connect agents"}, "env_from": {"B":"A"}})
+                self.assertEqual(web_server.configuration_for("stdio", cfg), cfg)
                 self.assertEqual(i18n.tr("Connect {0}").format("한글 {0}"),
                                  "한글 {0} 연결" if language == "ko" else "Connect 한글 {0}")
 
-    def test_language_change_preserves_open_dialog(self):
-        panel = runpy.run_path(str(ROOT/"panel.pyw"))
-        app = object.__new__(panel["Panel"])
-        from unittest.mock import Mock
-        import tkinter as tk
-        app.language = Mock()
-        app.language.get.return_value = "ko"
-        app.root = Mock()
-        app.root.winfo_children.return_value = [Mock(spec=tk.Toplevel)]
-        with patch.object(i18n, "LANGUAGE", "en"), patch("subprocess.Popen") as launch, \
-                patch("tkinter.messagebox.showinfo") as notice:
-            app.change_language()
-            self.assertEqual(i18n.preference(), "ko")
-            notice.assert_called_once()
+    def test_language_change_preserves_running_panel(self):
+        import local_ports
+        with patch.object(local_ports, "LABELS"), patch("subprocess.Popen") as launch, \
+                patch.object(i18n, "windows_language", return_value="ko"):
+            for choice, expected in (("ko", "ko"), ("en", "en"), ("system", "ko")):
+                result = web_server.api(None, "PUT", "/api/settings/language", {}, {"choice": choice})
+                self.assertEqual(result, {"language": expected, "languagePreference": choice})
+                self.assertEqual(i18n.LANGUAGE, expected)
+                self.assertEqual(i18n.preference(), choice)
+                self.assertIn(i18n.tr("Open"), local_ports.LABELS.values())
             launch.assert_not_called()
-            app.root.destroy.assert_not_called()

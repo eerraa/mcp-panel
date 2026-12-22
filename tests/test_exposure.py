@@ -192,51 +192,54 @@ class ManagedProfiles(unittest.TestCase):
             manage.assign_profiles("app", "pi", {"claude"}, before)
         self.assertEqual(current(), dict(before, pi=None, antigravity=cfg))
 
-    @unittest.skipUnless(sys.platform == "win32", "Windows panel")
     def test_panel_add_remove_and_exposure(self):
-        import tkinter as tk
-        from tkinter import ttk
-        panel = runpy.run_path(str(Path(__file__).resolve().parents[1]/"panel.pyw"))
-        for app, client in panel["CLIENT_BY_APP"].items():
-            panel["FILES"][app] = self.home/manage.CLIENTS[client]
-        manage.edit_profiles("sample", ["pi"], {"command":"fixture"})
-        root = tk.Tk()
-        root.withdraw()
-        self.addCleanup(root.destroy)
-        def widget(parent, kind, label):
-            for child in parent.winfo_children():
-                if isinstance(child, kind) and child.cget("text").startswith(label):
-                    return child
-                match = widget(child, kind, label)
-                if match:
-                    return match
-        with patch.object(root, "after"), patch.object(panel["Panel"], "scan"), \
-                patch("tkinter.messagebox.askyesno", return_value=True), \
-                patch("tkinter.messagebox.showerror", side_effect=AssertionError):
-            gui = panel["Panel"](root)
-            self.assertEqual(gui.errors, {})
-            gui.select("sample")
-            dialog = gui.assignment_dialog("Antigravity")
-            widget(dialog, ttk.Button, tr("Save assignment")).invoke()
-            self.assertIn("sample", load_profile(manage.profile("antigravity")))
-            gui.select("sample")
-            dialog = gui.assignment_dialog()
-            widget(dialog, ttk.Checkbutton, "Antigravity").invoke()
-            widget(dialog, ttk.Button, tr("Save assignment")).invoke()
-            self.assertNotIn("sample", load_profile(manage.profile("antigravity")))
-            self.assertTrue(gui.modes["Codex"])
-            dialog = gui.exposure_dialog()
-            box, = dialog.winfo_children()
-            combos = [c for row in box.winfo_children() for c in row.winfo_children()
-                      if isinstance(c, ttk.Combobox)]
-            self.assertEqual(len(combos), 2)
-            combos[0].current(0)
-            widget(dialog, ttk.Button, tr("Save")).invoke()
-            self.assertFalse(gui.modes["Codex"])
-            self.assertTrue(gui.modes["Antigravity"])
-            dialog = gui.exposure_dialog()
-            widget(dialog, ttk.Button, tr("Disconnect")).invoke()
-            self.assertNotIn("Claude Code", gui.modes)
-            win=gui.setup_dialog("Claude Code",gui.exposure_dialog())
-            widget(win,ttk.Button,tr("Connect now")).invoke()
-            self.assertIn("Claude Code",gui.modes)
+        from http.client import HTTPConnection
+        import threading
+        import local_ports
+        import web_server
+
+        def api(port, method, path, body=None):
+            headers = {}
+            payload = None
+            if body is not None:
+                payload = json.dumps(body).encode()
+                headers["Content-Type"] = "application/json"
+            conn = HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                conn.request(method, path, payload, headers)
+                resp = conn.getresponse()
+                data = json.loads(resp.read())
+                self.assertEqual(resp.status, 200, (method, path, data))
+                self.assertTrue(data["ok"])
+                return data
+            finally:
+                conn.close()
+
+        manage.edit_profiles("sample", ["pi"], {"command": "fixture"})
+        self.enterContext(patch.object(local_ports, "SETTINGS", self.home / "ports.json"))
+        server = self.enterContext(web_server.create_server(0))
+        worker = threading.Thread(target=server.serve_forever, args=(.02,), daemon=True)
+        worker.start()
+        self.addCleanup(worker.join, 2)
+        self.addCleanup(server.shutdown)
+        port = server.server_port
+        state = api(port, "GET", "/api/state")
+        clients = {c["id"]: c for c in state["clients"]}
+        self.assertTrue(all(c["error"] is None for c in clients.values()))
+        api(port, "POST", "/api/servers/sample/assign",
+            {"source": "pi", "clients": ["pi", "antigravity"]})
+        self.assertIn("sample", load_profile(manage.profile("antigravity")))
+        api(port, "POST", "/api/servers/sample/assign",
+            {"source": "pi", "clients": ["pi"]})
+        self.assertNotIn("sample", load_profile(manage.profile("antigravity")))
+        self.assertTrue(clients["codex"]["indexed"])
+        api(port, "PUT", "/api/agents/exposure", {"changes": {"codex": False}})
+        clients = {c["id"]: c for c in api(port, "GET", "/api/state")["clients"]}
+        self.assertFalse(clients["codex"]["indexed"])
+        self.assertTrue(clients["antigravity"]["indexed"])
+        api(port, "POST", "/api/agents/claude/disconnect")
+        clients = {c["id"]: c for c in api(port, "GET", "/api/state")["clients"]}
+        self.assertFalse(clients["claude"]["connected"])
+        api(port, "POST", "/api/agents/claude/connect", {"indexed": False})
+        clients = {c["id"]: c for c in api(port, "GET", "/api/state")["clients"]}
+        self.assertTrue(clients["claude"]["connected"])

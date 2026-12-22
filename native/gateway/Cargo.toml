@@ -1,0 +1,33 @@
+[package]
+name = "panel-gateway"
+edition.workspace = true
+version.workspace = true
+rust-version.workspace = true
+license.workspace = true
+build = "../resources.rs"
+
+[[bin]]
+name = "mcp-panel-gateway"
+path = "src/main.rs"
+
+[dependencies]
+panel-core.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+uuid.workspace = true
+url.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[build-dependencies]
+winresource.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

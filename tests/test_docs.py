@@ -94,6 +94,7 @@ class Documentation(unittest.TestCase):
         ids = {name: anchors(body) for name, body in prose.items()}
         releases = "https://github.com/eerraa/mcp-panel/releases"
         download = f"{releases}/download/v{VERSION}/mcp-panel-{VERSION}-windows-x64.zip"
+        self.assertEqual(package_windows.archive_path().name, download.rsplit("/", 1)[1])
         for name, body in prose.items():
             body = body.removeprefix(language_switch(name))
             links = [a or b for a, b in LINK.findall(re.sub(r"`[^`\n]*`", "", body))]
@@ -102,6 +103,12 @@ class Documentation(unittest.TestCase):
                 with self.subTest(page=name):
                     self.assertIn(download, links)
                     self.assertIn("panel-example.ko.png" if korean else "panel-example.png", links)
+            if name.startswith("docs/start."):
+                self.assertIn(download, links)
+                self.assertIn(download + ".sha256", links)
+                self.assertIn("Get-FileHash .\\" + package_windows.archive_path().name, self.pages[name])
+            if name.startswith("docs/development."):
+                self.assertIn(package_windows.archive_path("onedir").name, self.pages[name])
             for link in links:
                 with self.subTest(page=name, link=link):
                     if link.startswith(releases + "/download/"):

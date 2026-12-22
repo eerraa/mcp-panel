@@ -27,8 +27,11 @@ How agents use these is described in [Guide for agents](agents.md). Pinning trad
 
 Point `measure.py` at a profile whose cache is filled. It reads only the cache, does not run any tool and sends nothing to a model. The first run may download uv dependencies and the tokenizer.
 
+For Rust, point `--gateway` at the trusted executable in your installation. The gateway supplies an offline snapshot to the tokenizer. For Python, omit this flag and specify the original profile under `~/.agents/mcp-panel/profiles/`.
+
 ~~~powershell
-uv run --no-project --with tiktoken python -B measure.py --by-server --query list_directory "$HOME\.agents\mcp-panel\profiles\codex.json"
+$panel = Read-Host 'MCP Panel folder'
+uv run --no-project --with tiktoken python -B measure.py --gateway "$panel\mcp-panel-gateway.exe" --by-server --query list_directory "$panel\data\profiles\codex.json"
 ~~~
 
 The table describes JSON sizes measured in o200k_base tokens.
@@ -41,7 +44,7 @@ The table describes JSON sizes measured in o200k_base tokens.
 | `search_result` | One search hit for `--query` |
 | `description` | The `describe_tool` response for that hit |
 
-Add `--save-pin-costs` to also save the identifiers and declaration sizes that **Pin suggestions** shows, in `.panel-cache` next to the profile. Without it the command only prints.
+Add `--save-pin-costs` to also save the identifiers and declaration sizes that **Pin suggestions** shows, in `data/usage/` for the Rust installation or `.panel-cache` for Python. Without it the command only prints.
 
 These numbers exclude the client's own deferred loading, conversation history, tool results and billing. To compare real usage, start fresh sessions with the same model, task, permissions and list. Separate tasks that need no tools from tasks that need several, and record completion, call count, and input, cached and output tokens together. JSON size alone cannot give a saving rate against a host's own deferred search.
 

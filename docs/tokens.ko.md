@@ -27,8 +27,11 @@ Codex와 Antigravity는 개별 검색이 기본이며, Codex에는 `omit_tools_f
 
 캐시가 채워진 프로필을 `measure.py`에 지정합니다. 캐시만 읽으며 도구를 실행하거나 모델에 전송하지 않습니다. 첫 실행 시 uv가 의존성과 토크나이저를 내려받을 수 있습니다.
 
+Rust 버전은 `--gateway`에 본인이 신뢰하는 설치본의 실행 파일을 지정합니다. 게이트웨이는 저장된 목록만 읽어 토크나이저에 전달합니다. Python 버전은 이 옵션을 빼고 `~/.agents/mcp-panel/profiles/` 아래의 기존 프로필을 지정하세요.
+
 ~~~powershell
-uv run --no-project --with tiktoken python -B measure.py --by-server --query list_directory "$HOME\.agents\mcp-panel\profiles\codex.json"
+$panel = Read-Host 'MCP Panel folder'
+uv run --no-project --with tiktoken python -B measure.py --gateway "$panel\mcp-panel-gateway.exe" --by-server --query list_directory "$panel\data\profiles\codex.json"
 ~~~
 
 모든 값은 JSON의 o200k_base 토큰 수입니다.
@@ -41,7 +44,7 @@ uv run --no-project --with tiktoken python -B measure.py --by-server --query lis
 | `search_result` | `--query`의 검색 결과 한 건 |
 | `description` | 그 결과의 `describe_tool` 응답 |
 
-`--save-pin-costs`를 추가하면 바로 노출 추천 화면에 표시할 식별자와 선언 크기를 프로필 옆 `.panel-cache`에 저장합니다. 빼면 결과만 출력합니다.
+`--save-pin-costs`를 추가하면 바로 노출 추천 화면에 표시할 식별자와 선언 크기를 Rust 버전에서는 `data/usage/`에, Python 버전에서는 프로필 옆 `.panel-cache`에 저장합니다. 빼면 결과만 출력합니다.
 
 이 수치에는 클라이언트 자체의 지연 로드, 대화 내역, 도구 결과, 청구 내역이 포함되지 않습니다. 실제 사용량을 비교하려면 같은 모델, 과제, 권한, 목록으로 새 세션을 시작하세요. 도구 없이 끝나는 과제와 여러 도구가 필요한 과제를 나누고, 완료 여부, 호출 수, 입력·캐시·출력 토큰을 함께 기록하세요. JSON 크기만으로 호스트 자체 지연 검색 대비 절감률을 계산할 수는 없습니다.
 

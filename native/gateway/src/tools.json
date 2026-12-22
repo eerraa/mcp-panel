@@ -1,0 +1,95 @@
+[
+  {
+    "name": "search_tools",
+    "description": "Find tools and inputs. Specify server for discovery or refresh.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "server": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 25
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "refresh": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "describe_tool",
+    "description": "Get full schema and constraints.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "server": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "server",
+        "name"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "call_tool",
+    "description": "Invoke once. Reviewed reads support select (JSON pointers), page_size (chars), find. Resume with cursor alone plus server/name.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "server": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "select": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 256,
+          "maximum": 16384
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "find": {
+          "type": "string"
+        },
+        "then_docs": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "server",
+        "name"
+      ],
+      "additionalProperties": false
+    }
+  }
+]
